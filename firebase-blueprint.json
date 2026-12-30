@@ -1,0 +1,1273 @@
+{
+  "entities": {
+    "Member": {
+      "title": "Member",
+      "description": "Registered member/donor of Al-Furqaan Quran Memorization Center",
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "description": "Full name of the member",
+          "maxLength": 120
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "Primary Ethiopian or international phone number",
+          "maxLength": 30
+        },
+        "altPhoneNumber": {
+          "type": "string",
+          "description": "Optional alternative phone number",
+          "maxLength": 30
+        },
+        "gender": {
+          "type": "string",
+          "description": "Optional gender of member",
+          "enum": ["male", "female", "unspecified"]
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the member",
+          "maxLength": 100
+        },
+        "memberAccountEmail": {
+          "type": "string",
+          "description": "Linked Google login email if member self-service portal access is enabled",
+          "maxLength": 100
+        },
+        "telegramUsername": {
+          "type": "string",
+          "description": "Optional Telegram @username handle for reminders and member sign-up",
+          "maxLength": 64
+        },
+        "whatsappPhone": {
+          "type": "string",
+          "description": "Optional WhatsApp phone number for direct reminders and member sign-up",
+          "maxLength": 30
+        },
+        "halqa": {
+          "type": "string",
+          "description": "Quran study group or halqa name",
+          "maxLength": 60
+        },
+        "memberId": {
+          "type": "string",
+          "description": "Assigned unique member code, e.g. ALF-M-001",
+          "maxLength": 30
+        },
+        "monthlyPledgeETB": {
+          "type": "number",
+          "description": "Current monthly pledged contribution in Ethiopian Birr"
+        },
+        "status": {
+          "type": "string",
+          "description": "Membership participation schedule / status",
+          "enum": ["monthly", "semi_annual", "annual", "active", "inactive", "suspended"]
+        },
+        "category": {
+          "type": "string",
+          "description": "Member occupation / category",
+          "enum": ["student", "merchant", "gov_employee", "self_employed", "ngo", "other", "teacher", "supporter"]
+        },
+        "city": {
+          "type": "string",
+          "description": "City, zone, or residential address",
+          "maxLength": 80
+        },
+        "kebele": {
+          "type": "string",
+          "description": "Woreda / Kebele residential subdivision",
+          "maxLength": 80
+        },
+        "registrationDate": {
+          "type": "string",
+          "description": "Date of registration (ISO date or timestamp)",
+          "maxLength": 64
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional compressed member avatar data URL",
+          "maxLength": 150000
+        },
+        "notes": {
+          "type": "string",
+          "description": "Administrative notes regarding member",
+          "maxLength": 300
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "UID of user who registered the member",
+          "maxLength": 128
+        },
+        "createdByEmail": {
+          "type": "string",
+          "description": "Email of user who registered the member",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO timestamp of creation",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of last update",
+          "maxLength": 64
+        }
+      },
+      "required": ["fullName", "phoneNumber", "memberId", "monthlyPledgeETB", "status", "createdBy"]
+    },
+    "MonthlyPledge": {
+      "title": "MonthlyPledge",
+      "description": "Recurring monthly financial pledge commitment by a registered member",
+      "type": "object",
+      "properties": {
+        "pledgeReference": {
+          "type": "string",
+          "description": "Unique pledge reference number e.g. ALF-PLG-0001",
+          "maxLength": 40
+        },
+        "memberId": {
+          "type": "string",
+          "description": "Assigned unique member code",
+          "maxLength": 30
+        },
+        "memberName": {
+          "type": "string",
+          "description": "Member full name",
+          "maxLength": 120
+        },
+        "monthlyAmountETB": {
+          "type": "number",
+          "description": "Agreed monthly pledge amount in ETB"
+        },
+        "startMonth": {
+          "type": "string",
+          "description": "Ethiopian start month",
+          "maxLength": 30
+        },
+        "startYear": {
+          "type": "number",
+          "description": "Ethiopian start year"
+        },
+        "durationType": {
+          "type": "string",
+          "description": "Ongoing or fixed duration pledge",
+          "enum": ["ongoing", "fixed"]
+        },
+        "durationMonths": {
+          "type": "number",
+          "description": "Number of months if fixed duration"
+        },
+        "paymentFrequency": {
+          "type": "string",
+          "description": "Commitment frequency",
+          "enum": ["monthly"]
+        },
+        "preferredPaymentMethod": {
+          "type": "string",
+          "description": "Preferred contribution payment channel",
+          "enum": ["bank_transfer", "telebirr", "ebirr", "cash", "other", "cbe", "awash", "cbe_birr"]
+        },
+        "registrationDate": {
+          "type": "string",
+          "description": "Date pledge was registered",
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "description": "Current pledge lifecycle status",
+          "enum": ["active", "suspended", "completed", "cancelled"]
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional notes on pledge agreement",
+          "maxLength": 300
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "UID of creator",
+          "maxLength": 128
+        },
+        "createdByName": {
+          "type": "string",
+          "description": "Display name of creator",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO creation timestamp",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO update timestamp",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "pledgeReference",
+        "memberId",
+        "memberName",
+        "monthlyAmountETB",
+        "startMonth",
+        "startYear",
+        "durationType",
+        "paymentFrequency",
+        "preferredPaymentMethod",
+        "registrationDate",
+        "status",
+        "createdBy"
+      ]
+    },
+    "PledgeHistoryEntry": {
+      "title": "PledgeHistoryEntry",
+      "description": "Immutable historical ledger of pledge creations, amendments, suspensions, cancellations, and reactivations",
+      "type": "object",
+      "properties": {
+        "pledgeId": {
+          "type": "string",
+          "description": "Document ID of parent pledge",
+          "maxLength": 128
+        },
+        "pledgeReference": {
+          "type": "string",
+          "description": "Reference code of parent pledge",
+          "maxLength": 40
+        },
+        "memberId": {
+          "type": "string",
+          "description": "Member code",
+          "maxLength": 30
+        },
+        "memberName": {
+          "type": "string",
+          "description": "Member name",
+          "maxLength": 120
+        },
+        "changeType": {
+          "type": "string",
+          "description": "Type of pledge lifecycle event",
+          "enum": ["created", "amended", "suspended", "cancelled", "reactivated", "completed"]
+        },
+        "previousAmountETB": {
+          "type": "number",
+          "description": "Prior monthly pledge amount in ETB"
+        },
+        "newAmountETB": {
+          "type": "number",
+          "description": "New monthly pledge amount in ETB"
+        },
+        "previousStatus": {
+          "type": "string",
+          "description": "Prior pledge status",
+          "enum": ["active", "suspended", "completed", "cancelled"]
+        },
+        "newStatus": {
+          "type": "string",
+          "description": "New pledge status",
+          "enum": ["active", "suspended", "completed", "cancelled"]
+        },
+        "effectiveMonth": {
+          "type": "string",
+          "description": "Ethiopian month effective from",
+          "maxLength": 30
+        },
+        "effectiveYear": {
+          "type": "number",
+          "description": "Ethiopian year effective from"
+        },
+        "reason": {
+          "type": "string",
+          "description": "Reason for amendment or status change",
+          "maxLength": 240
+        },
+        "changedBy": {
+          "type": "string",
+          "description": "UID of staff member who recorded change",
+          "maxLength": 128
+        },
+        "changedByEmail": {
+          "type": "string",
+          "description": "Email of staff member",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO timestamp",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "pledgeId",
+        "pledgeReference",
+        "memberId",
+        "memberName",
+        "changeType",
+        "previousAmountETB",
+        "newAmountETB",
+        "newStatus",
+        "effectiveMonth",
+        "effectiveYear",
+        "changedBy",
+        "changedByEmail",
+        "createdAt"
+      ]
+    },
+    "MonthlyObligation": {
+      "title": "MonthlyObligation",
+      "description": "Deterministic monthly obligation record tracking expected, paid, pending, and remaining balances per member per period",
+      "type": "object",
+      "properties": {
+        "memberId": {
+          "type": "string",
+          "description": "Member code",
+          "maxLength": 30
+        },
+        "memberName": {
+          "type": "string",
+          "description": "Member full name",
+          "maxLength": 120
+        },
+        "pledgeId": {
+          "type": "string",
+          "description": "Associated pledge document ID",
+          "maxLength": 128
+        },
+        "pledgeReference": {
+          "type": "string",
+          "description": "Associated pledge reference code",
+          "maxLength": 40
+        },
+        "ethiopianMonth": {
+          "type": "string",
+          "description": "Ethiopian calendar month",
+          "maxLength": 30
+        },
+        "ethiopianYear": {
+          "type": "number",
+          "description": "Ethiopian calendar year"
+        },
+        "expectedAmountETB": {
+          "type": "number",
+          "description": "Expected monthly pledge amount in ETB"
+        },
+        "paidAmountETB": {
+          "type": "number",
+          "description": "Verified paid amount in ETB"
+        },
+        "pendingAmountETB": {
+          "type": "number",
+          "description": "Unverified pending amount in ETB"
+        },
+        "remainingAmountETB": {
+          "type": "number",
+          "description": "Outstanding remaining amount in ETB"
+        },
+        "status": {
+          "type": "string",
+          "description": "Obligation fulfillment status",
+          "enum": ["unpaid", "partially_paid", "paid", "overdue", "pending_verification"]
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "UID of creator",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO timestamp",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "memberId",
+        "memberName",
+        "ethiopianMonth",
+        "ethiopianYear",
+        "expectedAmountETB",
+        "paidAmountETB",
+        "pendingAmountETB",
+        "remainingAmountETB",
+        "status",
+        "createdBy"
+      ]
+    },
+    "Contribution": {
+      "title": "Contribution",
+      "description": "Monthly contribution / donation payment record",
+      "type": "object",
+      "properties": {
+        "memberId": {
+          "type": "string",
+          "description": "Member code or ID of the contributor",
+          "maxLength": 64
+        },
+        "memberName": {
+          "type": "string",
+          "description": "Full name of member at time of contribution",
+          "maxLength": 120
+        },
+        "receiptNumber": {
+          "type": "string",
+          "description": "Unique digital receipt serial number e.g. ALF-REC-2019-0001",
+          "maxLength": 40
+        },
+        "amountETB": {
+          "type": "number",
+          "description": "Amount paid in Ethiopian Birr"
+        },
+        "ethiopianMonth": {
+          "type": "string",
+          "description": "Ethiopian calendar month for which contribution is paid",
+          "maxLength": 30
+        },
+        "ethiopianYear": {
+          "type": "number",
+          "description": "Ethiopian calendar year"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "description": "Payment channel used",
+          "enum": ["bank_transfer", "telebirr", "ebirr", "cash", "other", "cbe", "awash", "cbe_birr"]
+        },
+        "transactionReference": {
+          "type": "string",
+          "description": "Bank/Telebirr transaction slip or reference code",
+          "maxLength": 100
+        },
+        "proofFileUrl": {
+          "type": "string",
+          "description": "Compressed base64 data URL of uploaded payment receipt image or file",
+          "maxLength": 250000
+        },
+        "proofFileName": {
+          "type": "string",
+          "description": "Original filename of uploaded payment proof",
+          "maxLength": 120
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional notes or dua prayer intention",
+          "maxLength": 300
+        },
+        "pledgeId": {
+          "type": "string",
+          "description": "Associated monthly pledge document ID",
+          "maxLength": 128
+        },
+        "obligationId": {
+          "type": "string",
+          "description": "Associated monthly obligation document ID",
+          "maxLength": 128
+        },
+        "paymentDate": {
+          "type": "string",
+          "description": "ISO date when payment was made",
+          "maxLength": 64
+        },
+        "isAdvancePayment": {
+          "type": "boolean",
+          "description": "Whether this payment represents an advance or multi-month contribution"
+        },
+        "verifiedBy": {
+          "type": "string",
+          "description": "UID of admin or finance officer who verified payment",
+          "maxLength": 128
+        },
+        "verifiedByName": {
+          "type": "string",
+          "description": "Display name of verifier",
+          "maxLength": 120
+        },
+        "verifiedAt": {
+          "type": "string",
+          "description": "ISO timestamp when verified",
+          "maxLength": 64
+        },
+        "verificationNotes": {
+          "type": "string",
+          "description": "Internal verification remarks attached by a finance officer",
+          "maxLength": 300
+        },
+        "reversalReason": {
+          "type": "string",
+          "description": "Reason for voiding or reversing payment",
+          "maxLength": 240
+        },
+        "reversedBy": {
+          "type": "string",
+          "description": "UID of staff who voided payment",
+          "maxLength": 128
+        },
+        "reversedAt": {
+          "type": "string",
+          "description": "ISO timestamp when payment was voided",
+          "maxLength": 64
+        },
+        "recordedBy": {
+          "type": "string",
+          "description": "UID of user who recorded contribution",
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "description": "Verification status of contribution",
+          "enum": ["completed", "verified", "pending", "voided"]
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO timestamp of record",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of last update",
+          "maxLength": 64
+        }
+      },
+      "required": ["memberId", "memberName", "receiptNumber", "amountETB", "ethiopianMonth", "ethiopianYear", "paymentMethod", "recordedBy", "status"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "Deduplicated system notification and pledge/payment reminder record",
+      "type": "object",
+      "properties": {
+        "recipientMemberId": {
+          "type": "string",
+          "description": "Target member code if applicable",
+          "maxLength": 30
+        },
+        "recipientName": {
+          "type": "string",
+          "description": "Target member display name",
+          "maxLength": 120
+        },
+        "eventType": {
+          "type": "string",
+          "description": "Notification trigger event",
+          "enum": [
+            "pledge_registered",
+            "pledge_amended",
+            "monthly_reminder",
+            "payment_recorded",
+            "payment_verified",
+            "partial_payment",
+            "outstanding_reminder",
+            "pledge_status_changed"
+          ]
+        },
+        "channel": {
+          "type": "string",
+          "description": "Delivery channel",
+          "enum": ["website", "telegram", "whatsapp", "sms", "email"]
+        },
+        "title": {
+          "type": "string",
+          "description": "Notification title",
+          "maxLength": 140
+        },
+        "message": {
+          "type": "string",
+          "description": "Notification message body",
+          "maxLength": 500
+        },
+        "dedupeKey": {
+          "type": "string",
+          "description": "Deterministic deduplication key",
+          "maxLength": 120
+        },
+        "deliveryStatus": {
+          "type": "string",
+          "description": "Delivery status",
+          "enum": ["recorded", "sent", "failed"]
+        },
+        "read": {
+          "type": "boolean",
+          "description": "Whether notification has been marked read"
+        },
+        "ethiopianMonth": {
+          "type": "string",
+          "description": "Related Ethiopian month",
+          "maxLength": 30
+        },
+        "ethiopianYear": {
+          "type": "number",
+          "description": "Related Ethiopian year"
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "UID of user who generated notification",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO timestamp",
+          "maxLength": 64
+        }
+      },
+      "required": ["eventType", "channel", "title", "message", "deliveryStatus", "read", "createdBy", "createdAt"]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Assigned role for RBAC access control",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "Google account email assigned a role",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "description": "Role level granted",
+          "enum": ["owner", "admin", "finance_officer", "auditor"]
+        },
+        "grantedBy": {
+          "type": "string",
+          "description": "Email of the owner who granted the role",
+          "maxLength": 120
+        },
+        "grantedAt": {
+          "type": "string",
+          "description": "ISO timestamp when role was granted",
+          "maxLength": 64
+        }
+      },
+      "required": ["email", "role", "grantedBy", "grantedAt"]
+    },
+    "CenterSetting": {
+      "title": "CenterSetting",
+      "description": "Configuration and contact info for Al-Furqaan Quran Center",
+      "type": "object",
+      "properties": {
+        "centerName": {
+          "type": "string",
+          "description": "Official name of the Quran Hifz center",
+          "maxLength": 150
+        },
+        "phone": {
+          "type": "string",
+          "description": "Official contact phone number",
+          "maxLength": 40
+        },
+        "email": {
+          "type": "string",
+          "description": "Official contact email",
+          "maxLength": 100
+        },
+        "bankAccountDetails": {
+          "type": "string",
+          "description": "Official bank account and Telebirr merchant details",
+          "maxLength": 500
+        },
+        "bankInfoImage": {
+          "type": "string",
+          "description": "Compressed base64 data URL of official bank or QR info image",
+          "maxLength": 250000
+        },
+        "monthlyTargetETB": {
+          "type": "number",
+          "description": "Monthly financial contribution target in Ethiopian Birr"
+        },
+        "defaultCurrency": {
+          "type": "string",
+          "description": "Primary currency code",
+          "enum": ["ETB"]
+        },
+        "financialYear": {
+          "type": "number",
+          "description": "Default active Ethiopian financial year"
+        },
+        "calendarSystem": {
+          "type": "string",
+          "description": "Primary calendar display mode",
+          "enum": ["ethiopian", "gregorian"]
+        },
+        "memberIdFormat": {
+          "type": "string",
+          "description": "Member ID prefix format e.g. ALF-M-{NNN}",
+          "maxLength": 40
+        },
+        "pledgeRefFormat": {
+          "type": "string",
+          "description": "Pledge reference format e.g. ALF-PLG-{NNN}",
+          "maxLength": 40
+        },
+        "receiptFormat": {
+          "type": "string",
+          "description": "Receipt number format e.g. ALF-REC-{YYYY}-{NNN}",
+          "maxLength": 40
+        },
+        "reminderDayOfMonth": {
+          "type": "number",
+          "description": "Monthly reminder day of month (1-28)"
+        },
+        "enabledChannels": {
+          "type": "array",
+          "description": "Enabled notification delivery channels (max 5)"
+        },
+        "enabledEvents": {
+          "type": "array",
+          "description": "Enabled notification event triggers (max 10)"
+        },
+        "allowAdvancePayments": {
+          "type": "boolean",
+          "description": "Allow multi-month or advance payments"
+        },
+        "requirePaymentVerification": {
+          "type": "boolean",
+          "description": "Require staff verification before marking payments completed"
+        },
+        "allowMemberSelfRegistration": {
+          "type": "boolean",
+          "description": "Allow non-admin authenticated members to self-register"
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "UID of admin who last updated settings",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of last settings update",
+          "maxLength": 64
+        }
+      },
+      "required": ["centerName"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable accountability log recording key member, pledge, obligation, contribution, settings, and admin role actions",
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "description": "Type of audited action",
+          "enum": [
+            "member_created",
+            "member_updated",
+            "member_deleted",
+            "pledge_created",
+            "pledge_amended",
+            "pledge_status_changed",
+            "obligation_generated",
+            "contribution_created",
+            "contribution_updated",
+            "contribution_verified",
+            "contribution_deleted",
+            "payment_reversed",
+            "notification_sent",
+            "admin_granted",
+            "admin_revoked",
+            "settings_updated"
+          ]
+        },
+        "targetType": {
+          "type": "string",
+          "description": "Domain entity category affected by the action",
+          "enum": ["member", "pledge", "obligation", "contribution", "notification", "admin", "settings"]
+        },
+        "targetId": {
+          "type": "string",
+          "description": "Identifier or code of the target record",
+          "maxLength": 128
+        },
+        "targetLabel": {
+          "type": "string",
+          "description": "Human-readable label for the target record",
+          "maxLength": 160
+        },
+        "details": {
+          "type": "string",
+          "description": "Summary of changes or event metadata",
+          "maxLength": 300
+        },
+        "actorUid": {
+          "type": "string",
+          "description": "UID of the authenticated user performing the action",
+          "maxLength": 128
+        },
+        "actorEmail": {
+          "type": "string",
+          "description": "Email of the user performing the action",
+          "maxLength": 120
+        },
+        "actorName": {
+          "type": "string",
+          "description": "Display name of the user performing the action",
+          "maxLength": 120
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of when the audited action occurred"
+        }
+      },
+      "required": ["action", "targetType", "targetId", "targetLabel", "actorUid", "actorEmail", "timestamp"]
+    },
+    "MemberCounter": {
+      "title": "MemberCounter",
+      "description": "Zero-PII monotonic sequence counter ensuring unified member ID allocation across admin and self-registration",
+      "type": "object",
+      "properties": {
+        "lastSequence": {
+          "type": "integer",
+          "description": "Highest issued numeric member sequence (e.g. 85 for ALF-M-085)",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "UID of authenticated user who last advanced the counter",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO timestamp of last counter update",
+          "maxLength": 64
+        }
+      },
+      "required": ["lastSequence", "updatedBy", "updatedAt"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Account metadata for registered username/password or Google users (no sensitive PII)",
+      "type": "object",
+      "properties": {
+        "username": {
+          "type": "string",
+          "description": "Normalized lowercase username",
+          "minLength": 3,
+          "maxLength": 30,
+          "pattern": "^[a-z0-9][a-z0-9._-]{1,28}[a-z0-9]$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User full display name",
+          "maxLength": 120
+        },
+        "authMethod": {
+          "type": "string",
+          "description": "Authentication provider used at registration",
+          "enum": ["password", "email", "google", "telegram", "whatsapp"]
+        },
+        "accountType": {
+          "type": "string",
+          "description": "Account classification selected during onboarding",
+          "enum": ["member", "organization"]
+        },
+        "organizationName": {
+          "type": "string",
+          "description": "Organization or institution name for organizational supporter accounts",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "description": "Primary email address associated with the account",
+          "maxLength": 120
+        },
+        "telegramUsername": {
+          "type": "string",
+          "description": "Optional Telegram handle provided during sign-up",
+          "maxLength": 64
+        },
+        "whatsappPhone": {
+          "type": "string",
+          "description": "Optional WhatsApp phone number provided during sign-up",
+          "maxLength": 30
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO timestamp of account creation",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO timestamp of last profile update",
+          "maxLength": 64
+        }
+      },
+      "required": ["username", "displayName", "authMethod", "createdAt"]
+    },
+    "PublicRegistration": {
+      "title": "PublicRegistration",
+      "description": "Public new-member registration submission collected via shareable invite links (write-only for public, staff-only read/review)",
+      "type": "object",
+      "properties": {
+        "referenceCode": {
+          "type": "string",
+          "description": "Submission reference code e.g. ALF-REG-2019-AB12CD",
+          "minLength": 6,
+          "maxLength": 40
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Applicant full name",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "Primary phone number",
+          "minLength": 6,
+          "maxLength": 30
+        },
+        "altPhoneNumber": {
+          "type": "string",
+          "description": "Optional alternative phone number",
+          "maxLength": 30
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["male", "female", "unspecified"]
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "memberAccountEmail": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "telegramUsername": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "whatsappPhone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "monthlyPledgeETB": {
+          "type": "number",
+          "description": "Proposed monthly contribution pledge in ETB"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["monthly", "semi_annual", "annual", "active", "inactive"]
+        },
+        "category": {
+          "type": "string",
+          "enum": ["student", "merchant", "gov_employee", "self_employed", "ngo", "other", "teacher", "supporter"]
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "kebele": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "registrationDate": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "inviteToken": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "source": {
+          "type": "string",
+          "enum": ["public_link"]
+        },
+        "reviewStatus": {
+          "type": "string",
+          "enum": ["pending_review", "approved", "rejected"]
+        },
+        "submittedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "reviewedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "reviewedByEmail": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "reviewedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "approvedMemberId": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "reviewNotes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "referenceCode",
+        "fullName",
+        "phoneNumber",
+        "monthlyPledgeETB",
+        "status",
+        "reviewStatus",
+        "source",
+        "createdAt"
+      ]
+    },
+    "MemberLivePass": {
+      "title": "MemberLivePass",
+      "description": "Zero-PII live payment status projection keyed by memberId_year so previously sent verification and payment links auto-update when payments change",
+      "type": "object",
+      "properties": {
+        "passKey": {
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "memberId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "memberName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["male", "female", "unspecified"]
+        },
+        "ethiopianYear": {
+          "type": "number"
+        },
+        "monthlyPledgeETB": {
+          "type": "number"
+        },
+        "annualPledgeETB": {
+          "type": "number"
+        },
+        "totalContributedETB": {
+          "type": "number"
+        },
+        "remainingPledgeETB": {
+          "type": "number"
+        },
+        "paidMonthsCount": {
+          "type": "number"
+        },
+        "progressPct": {
+          "type": "number"
+        },
+        "monthStatuses": {
+          "type": "array",
+          "description": "12-element Ethiopian month status array (paid, partial, unpaid_due, upcoming)"
+        },
+        "monthAmounts": {
+          "type": "array",
+          "description": "12-element Ethiopian month amount array in ETB"
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["paid_up", "partial", "unpaid_due", "upcoming"]
+        },
+        "latestReceiptNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "latestPaymentDate": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "issuedDateIso": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "checksum": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "passKey",
+        "memberId",
+        "memberName",
+        "gender",
+        "ethiopianYear",
+        "monthlyPledgeETB",
+        "annualPledgeETB",
+        "totalContributedETB",
+        "remainingPledgeETB",
+        "paidMonthsCount",
+        "progressPct",
+        "monthStatuses",
+        "monthAmounts",
+        "paymentStatus",
+        "issuedDateIso",
+        "checksum",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "HifzAttendanceRecord": {
+      "title": "HifzAttendanceRecord",
+      "description": "Daily Qur'an hifz session attendance check-in records scanned from CR80 member QR badges or logged manually by authorized staff",
+      "type": "object",
+      "properties": {
+        "recordId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "memberId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "memberName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "ethiopianDateLabel": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "ethiopianYear": {
+          "type": "number"
+        },
+        "sessionType": {
+          "type": "string",
+          "enum": ["fajr", "morning", "afternoon", "maghrib", "full_day"]
+        },
+        "halqa": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "timeLabel": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "checkedInAtIso": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "scanSource": {
+          "type": "string",
+          "enum": ["qr_camera", "qr_image", "qr_manual", "manual_select"]
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "recordedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "recordedByName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 240
+        }
+      },
+      "required": [
+        "recordId",
+        "memberId",
+        "memberName",
+        "dateKey",
+        "ethiopianDateLabel",
+        "ethiopianYear",
+        "sessionType",
+        "timeLabel",
+        "checkedInAtIso",
+        "scanSource",
+        "verified",
+        "recordedBy"
+      ]
+    }
+  },
+  "firestore": {
+    "/members/{memberId}": {
+      "schema": "Member",
+      "description": "Collection of registered Al-Furqaan members and donors"
+    },
+    "/monthly_pledges/{pledgeId}": {
+      "schema": "MonthlyPledge",
+      "description": "Collection of recurring monthly pledge commitments"
+    },
+    "/pledge_history/{historyId}": {
+      "schema": "PledgeHistoryEntry",
+      "description": "Append-only historical record of pledge amendments and status transitions"
+    },
+    "/monthly_obligations/{obligationId}": {
+      "schema": "MonthlyObligation",
+      "description": "Deterministic monthly member obligation tracking records"
+    },
+    "/contributions/{contributionId}": {
+      "schema": "Contribution",
+      "description": "Collection of contribution and payment transactions"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "AppNotification",
+      "description": "Notification log and duplicate-prevented payment reminders"
+    },
+    "/admins/{adminId}": {
+      "schema": "AdminRole",
+      "description": "Owner, Admin, Finance Officer, and Auditor role assignments"
+    },
+    "/settings/{settingId}": {
+      "schema": "CenterSetting",
+      "description": "Al-Furqaan center global settings and bank details"
+    },
+    "/audit_logs/{logId}": {
+      "schema": "AuditLog",
+      "description": "Append-only audit log of key system actions"
+    },
+    "/counters/{counterId}": {
+      "schema": "MemberCounter",
+      "description": "Zero-PII sequence counter documents (member_sequence) shared across admin and self-registration"
+    },
+    "/users/{userId}": {
+      "schema": "UserAccount",
+      "description": "User profile metadata for username/password and Google accounts (strict self/owner read)"
+    },
+    "/public_registrations/{regId}": {
+      "schema": "PublicRegistration",
+      "description": "Public new-member registration intake queue (write-only create for anyone via invite link; staff-only read, review, and approval)"
+    },
+    "/member_live_passes/{passKey}": {
+      "schema": "MemberLivePass",
+      "description": "Zero-PII live payment status lookup documents allowing single-doc get by exact passKey (no public list) so sent member links stay live"
+    },
+    "/hifz_attendance/{recordId}": {
+      "schema": "HifzAttendanceRecord",
+      "description": "Daily Qur'an hifz session attendance records (staff-only read; finance officer/admin write; admin delete)"
+    }
+  }
+}

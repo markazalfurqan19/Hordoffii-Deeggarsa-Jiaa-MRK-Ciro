@@ -1,0 +1,700 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasVerifiedEmail() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isManagedUsernameAccount() {
+      return request.auth != null &&
+             request.auth.token.email is string &&
+             request.auth.token.email.matches('^[a-z0-9][a-z0-9._\\-]{1,28}[a-z0-9]@users\\.alfurqaan\\.local$');
+    }
+
+    function hasTrustedIdentityEmail() {
+      return hasVerifiedEmail() || isManagedUsernameAccount();
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidAdminId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_.@\\-]+$');
+    }
+
+    // Owner, Admin, Finance Officer, and Auditor RBAC Authorization
+    function isHardcodedOwner() {
+      return hasVerifiedEmail() && (
+        request.auth.token.email == 'markazalfurqan19@gmail.com' ||
+        request.auth.token.email == 'iibrahimabdela@gmail.com' ||
+        request.auth.token.email == 'shaxaa72@gmail.com'
+      );
+    }
+
+    function getAdminRole() {
+      return (hasTrustedIdentityEmail() && exists(/databases/$(database)/documents/admins/$(request.auth.token.email)))
+        ? get(/databases/$(database)/documents/admins/$(request.auth.token.email)).data.role
+        : (exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+          ? get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role
+          : 'none');
+    }
+
+    function isOwner() {
+      return isHardcodedOwner() || (isSignedIn() && getAdminRole() == 'owner');
+    }
+
+    function isAdmin() {
+      return isHardcodedOwner() || (isSignedIn() && getAdminRole() in ['owner', 'admin']);
+    }
+
+    function isFinanceOfficer() {
+      return isAdmin() || (isSignedIn() && getAdminRole() == 'finance_officer');
+    }
+
+    function isAuditor() {
+      return isFinanceOfficer() || (isSignedIn() && getAdminRole() == 'auditor');
+    }
+
+    function isOnlyAuditor() {
+      return !isHardcodedOwner() && isSignedIn() && getAdminRole() == 'auditor';
+    }
+
+    // Connection test document
+    match /test/{docId} {
+      allow read: if isValidId(docId);
+    }
+
+    // User Account Metadata Collection (Zero-PII profile directory; strict self/owner isolation)
+    function isValidUserAccount(data) {
+      return data.keys().hasAll(['username', 'displayName', 'authMethod', 'createdAt']) &&
+             data.keys().hasOnly([
+               'username', 'displayName', 'authMethod',
+               'accountType', 'organizationName', 'email',
+               'telegramUsername', 'whatsappPhone', 'createdAt', 'updatedAt'
+             ]) &&
+             data.username is string && data.username.size() >= 3 && data.username.size() <= 30 &&
+             data.username.matches('^[a-z0-9][a-z0-9._\\-]{1,28}[a-z0-9]$') &&
+             data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 120 &&
+             data.authMethod in ['password', 'email', 'google', 'telegram', 'whatsapp'] &&
+             (!('accountType' in data) || data.accountType in ['member', 'organization']) &&
+             (!('organizationName' in data) || (data.organizationName is string && data.organizationName.size() <= 120)) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (!('telegramUsername' in data) || (data.telegramUsername is string && data.telegramUsername.size() <= 64)) &&
+             (!('whatsappPhone' in data) || (data.whatsappPhone is string && data.whatsappPhone.size() <= 30)) &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64 &&
+             (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (userId == request.auth.uid || isOwner());
+      allow list: if isOwner();
+      allow create: if isSignedIn() && isValidId(userId) && userId == request.auth.uid && isValidUserAccount(incoming());
+      allow update: if isSignedIn() && isValidId(userId) && (userId == request.auth.uid || isOwner()) &&
+                       isValidUserAccount(incoming()) &&
+                       incoming().username == existing().username &&
+                       incoming().authMethod == existing().authMethod &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'organizationName', 'telegramUsername', 'whatsappPhone', 'updatedAt']);
+      allow delete: if isOwner() && isValidId(userId);
+    }
+
+    // Admin, Finance Officer, Auditor & Owner role mapping collection
+    function isValidAdminRole(data) {
+      return data.keys().hasAll(['email', 'role', 'grantedBy', 'grantedAt']) &&
+             data.keys().hasOnly(['email', 'role', 'grantedBy', 'grantedAt']) &&
+             data.email is string && data.email.size() > 0 && data.email.size() <= 120 &&
+             data.role in ['owner', 'admin', 'finance_officer', 'auditor'] &&
+             data.grantedBy is string && data.grantedBy.size() > 0 && data.grantedBy.size() <= 120 &&
+             data.grantedAt is string && data.grantedAt.size() > 0 && data.grantedAt.size() <= 64;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isHardcodedOwner() || (isSignedIn() && (adminId == request.auth.uid || (hasTrustedIdentityEmail() && adminId == request.auth.token.email))) || isOwner();
+      allow list: if isHardcodedOwner() || (hasTrustedIdentityEmail() && resource.data.email == request.auth.token.email) || isOwner();
+      allow create, update: if isOwner() && isValidAdminId(adminId) && isValidAdminRole(incoming());
+      allow delete: if isOwner() && isValidAdminId(adminId);
+    }
+
+    // Members Collection
+    function isValidMember(data) {
+      return data.keys().hasAll(['fullName', 'phoneNumber', 'memberId', 'monthlyPledgeETB', 'status', 'createdBy']) &&
+             data.keys().hasOnly([
+               'fullName', 'phoneNumber', 'altPhoneNumber', 'gender', 'email', 'memberAccountEmail',
+               'telegramUsername', 'whatsappPhone',
+               'halqa', 'memberId', 'monthlyPledgeETB', 'status', 'category', 'city', 'kebele',
+               'registrationDate', 'photoUrl', 'notes', 'createdBy', 'createdByEmail',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.fullName is string && data.fullName.size() > 0 && data.fullName.size() <= 120 &&
+             data.phoneNumber is string && data.phoneNumber.size() > 0 && data.phoneNumber.size() <= 30 &&
+             (!('altPhoneNumber' in data) || (data.altPhoneNumber is string && data.altPhoneNumber.size() <= 30)) &&
+             (!('gender' in data) || data.gender in ['male', 'female', 'unspecified']) &&
+             data.memberId is string && data.memberId.size() > 0 && data.memberId.size() <= 30 &&
+             data.monthlyPledgeETB is number && data.monthlyPledgeETB >= 0 && data.monthlyPledgeETB <= 1000000000 &&
+             data.status in ['monthly', 'semi_annual', 'annual', 'active', 'inactive', 'suspended'] &&
+             (!('category' in data) || data.category in ['student', 'merchant', 'gov_employee', 'self_employed', 'ngo', 'other', 'teacher', 'supporter']) &&
+             data.createdBy is string && data.createdBy.size() > 0 && data.createdBy.size() <= 128 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 100)) &&
+             (!('memberAccountEmail' in data) || (data.memberAccountEmail is string && data.memberAccountEmail.size() <= 100)) &&
+             (!('telegramUsername' in data) || (data.telegramUsername is string && data.telegramUsername.size() <= 64)) &&
+             (!('whatsappPhone' in data) || (data.whatsappPhone is string && data.whatsappPhone.size() <= 30)) &&
+             (!('halqa' in data) || (data.halqa is string && data.halqa.size() <= 60)) &&
+             (!('city' in data) || (data.city is string && data.city.size() <= 80)) &&
+             (!('kebele' in data) || (data.kebele is string && data.kebele.size() <= 80)) &&
+             (!('registrationDate' in data) || (data.registrationDate is string && data.registrationDate.size() <= 64)) &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 150000)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+             (!('createdByEmail' in data) || (data.createdByEmail is string && data.createdByEmail.size() <= 120)) &&
+             (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64)) &&
+             (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
+    match /members/{memberId} {
+      allow list: if isAuditor() || (isSignedIn() && (resource.data.createdBy == request.auth.uid || (hasTrustedIdentityEmail() && resource.data.memberAccountEmail == request.auth.token.email)));
+      allow get: if isAuditor() || (isSignedIn() && (resource.data.createdBy == request.auth.uid || (hasTrustedIdentityEmail() && resource.data.memberAccountEmail == request.auth.token.email)));
+      allow create: if isSignedIn() && !isOnlyAuditor() &&
+                       (isAdmin() || isFinanceOfficer() || incoming().createdBy == request.auth.uid) &&
+                       isValidId(memberId) && isValidMember(incoming()) && incoming().createdBy == request.auth.uid;
+      allow update: if isSignedIn() && !isOnlyAuditor() && isValidId(memberId) && isValidMember(incoming()) &&
+                       incoming().createdBy == existing().createdBy &&
+                       (isFinanceOfficer() || (existing().createdBy == request.auth.uid &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'fullName', 'phoneNumber', 'altPhoneNumber', 'gender', 'email',
+                           'telegramUsername', 'whatsappPhone', 'halqa',
+                           'monthlyPledgeETB', 'status', 'category', 'city', 'kebele', 'notes', 'updatedAt'
+                         ])));
+      allow delete: if isAdmin() && isValidId(memberId);
+    }
+
+    // Monthly Pledges Collection
+    function isValidMonthlyPledge(data) {
+      return data.keys().hasAll([
+               'pledgeReference', 'memberId', 'memberName', 'monthlyAmountETB',
+               'startMonth', 'startYear', 'durationType', 'paymentFrequency',
+               'preferredPaymentMethod', 'registrationDate', 'status', 'createdBy'
+             ]) &&
+             data.keys().hasOnly([
+               'pledgeReference', 'memberId', 'memberName', 'monthlyAmountETB',
+               'startMonth', 'startYear', 'durationType', 'durationMonths',
+               'paymentFrequency', 'preferredPaymentMethod', 'registrationDate',
+               'status', 'notes', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'
+             ]) &&
+             data.pledgeReference is string && data.pledgeReference.size() > 0 && data.pledgeReference.size() <= 40 &&
+             data.memberId is string && data.memberId.size() > 0 && data.memberId.size() <= 30 &&
+             data.memberName is string && data.memberName.size() > 0 && data.memberName.size() <= 120 &&
+             data.monthlyAmountETB is number && data.monthlyAmountETB > 0 && data.monthlyAmountETB <= 1000000000 &&
+             data.startMonth is string && data.startMonth.size() > 0 && data.startMonth.size() <= 30 &&
+             data.startYear is number &&
+             data.durationType in ['ongoing', 'fixed'] &&
+             (!('durationMonths' in data) || (data.durationMonths is number && data.durationMonths > 0 && data.durationMonths <= 600)) &&
+             data.paymentFrequency == 'monthly' &&
+             data.preferredPaymentMethod in ['bank_transfer', 'telebirr', 'ebirr', 'cash', 'other', 'cbe', 'awash', 'cbe_birr'] &&
+             data.registrationDate is string && data.registrationDate.size() > 0 && data.registrationDate.size() <= 64 &&
+             data.status in ['active', 'suspended', 'completed', 'cancelled'] &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+             data.createdBy is string && data.createdBy.size() > 0 && data.createdBy.size() <= 128 &&
+             (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 120)) &&
+             (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64)) &&
+             (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
+    match /monthly_pledges/{pledgeId} {
+      allow list: if isAuditor() || (isSignedIn() && resource.data.createdBy == request.auth.uid);
+      allow get: if isAuditor() || (isSignedIn() && resource.data.createdBy == request.auth.uid);
+      allow create: if isFinanceOfficer() && isValidId(pledgeId) && isValidMonthlyPledge(incoming()) && incoming().createdBy == request.auth.uid;
+      allow update: if isFinanceOfficer() && isValidId(pledgeId) && isValidMonthlyPledge(incoming()) &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().pledgeReference == existing().pledgeReference;
+      allow delete: if isAdmin() && isValidId(pledgeId);
+    }
+
+    // Pledge History Collection (Strictly Append-Only)
+    function isValidPledgeHistory(data) {
+      return data.keys().hasAll([
+               'pledgeId', 'pledgeReference', 'memberId', 'memberName',
+               'changeType', 'previousAmountETB', 'newAmountETB', 'newStatus',
+               'effectiveMonth', 'effectiveYear', 'changedBy', 'changedByEmail', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'pledgeId', 'pledgeReference', 'memberId', 'memberName',
+               'changeType', 'previousAmountETB', 'newAmountETB', 'previousStatus',
+               'newStatus', 'effectiveMonth', 'effectiveYear', 'reason',
+               'changedBy', 'changedByEmail', 'createdAt'
+             ]) &&
+             data.pledgeId is string && data.pledgeId.size() > 0 && data.pledgeId.size() <= 128 &&
+             data.pledgeReference is string && data.pledgeReference.size() > 0 && data.pledgeReference.size() <= 40 &&
+             data.memberId is string && data.memberId.size() > 0 && data.memberId.size() <= 30 &&
+             data.memberName is string && data.memberName.size() > 0 && data.memberName.size() <= 120 &&
+             data.changeType in ['created', 'amended', 'suspended', 'cancelled', 'reactivated', 'completed'] &&
+             data.previousAmountETB is number && data.previousAmountETB >= 0 && data.previousAmountETB <= 1000000000 &&
+             data.newAmountETB is number && data.newAmountETB >= 0 && data.newAmountETB <= 1000000000 &&
+             (!('previousStatus' in data) || data.previousStatus in ['active', 'suspended', 'completed', 'cancelled']) &&
+             data.newStatus in ['active', 'suspended', 'completed', 'cancelled'] &&
+             data.effectiveMonth is string && data.effectiveMonth.size() > 0 && data.effectiveMonth.size() <= 30 &&
+             data.effectiveYear is number &&
+             (!('reason' in data) || (data.reason is string && data.reason.size() <= 240)) &&
+             data.changedBy is string && data.changedBy.size() > 0 && data.changedBy.size() <= 128 &&
+             data.changedByEmail is string && data.changedByEmail.size() > 0 && data.changedByEmail.size() <= 120 &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64;
+    }
+
+    match /pledge_history/{historyId} {
+      allow list: if isAuditor() || (isSignedIn() && resource.data.changedBy == request.auth.uid);
+      allow get: if isAuditor() || (isSignedIn() && resource.data.changedBy == request.auth.uid);
+      allow create: if isFinanceOfficer() && isValidId(historyId) && isValidPledgeHistory(incoming()) && incoming().changedBy == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // Monthly Obligations Collection
+    function isValidMonthlyObligation(data) {
+      return data.keys().hasAll([
+               'memberId', 'memberName', 'ethiopianMonth', 'ethiopianYear',
+               'expectedAmountETB', 'paidAmountETB', 'pendingAmountETB',
+               'remainingAmountETB', 'status', 'createdBy'
+             ]) &&
+             data.keys().hasOnly([
+               'memberId', 'memberName', 'pledgeId', 'pledgeReference',
+               'ethiopianMonth', 'ethiopianYear', 'expectedAmountETB',
+               'paidAmountETB', 'pendingAmountETB', 'remainingAmountETB',
+               'status', 'createdBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.memberId is string && data.memberId.size() > 0 && data.memberId.size() <= 30 &&
+             data.memberName is string && data.memberName.size() > 0 && data.memberName.size() <= 120 &&
+             (!('pledgeId' in data) || (data.pledgeId is string && data.pledgeId.size() <= 128)) &&
+             (!('pledgeReference' in data) || (data.pledgeReference is string && data.pledgeReference.size() <= 40)) &&
+             data.ethiopianMonth is string && data.ethiopianMonth.size() > 0 && data.ethiopianMonth.size() <= 30 &&
+             data.ethiopianYear is number &&
+             data.expectedAmountETB is number && data.expectedAmountETB >= 0 && data.expectedAmountETB <= 1000000000 &&
+             data.paidAmountETB is number && data.paidAmountETB >= 0 && data.paidAmountETB <= 1000000000 &&
+             data.pendingAmountETB is number && data.pendingAmountETB >= 0 && data.pendingAmountETB <= 1000000000 &&
+             data.remainingAmountETB is number && data.remainingAmountETB >= 0 && data.remainingAmountETB <= 1000000000 &&
+             data.status in ['unpaid', 'partially_paid', 'paid', 'overdue', 'pending_verification'] &&
+             data.createdBy is string && data.createdBy.size() > 0 && data.createdBy.size() <= 128 &&
+             (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64)) &&
+             (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
+    match /monthly_obligations/{obligationId} {
+      allow list: if isAuditor() || (isSignedIn() && resource.data.createdBy == request.auth.uid);
+      allow get: if isAuditor() || (isSignedIn() && resource.data.createdBy == request.auth.uid);
+      allow create: if isFinanceOfficer() && isValidId(obligationId) && isValidMonthlyObligation(incoming()) && incoming().createdBy == request.auth.uid;
+      allow update: if isFinanceOfficer() && isValidId(obligationId) && isValidMonthlyObligation(incoming()) &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().memberId == existing().memberId &&
+                       incoming().ethiopianMonth == existing().ethiopianMonth &&
+                       incoming().ethiopianYear == existing().ethiopianYear;
+      allow delete: if isAdmin() && isValidId(obligationId);
+    }
+
+    // Contributions Collection
+    function isValidContribution(data) {
+      return data.keys().hasAll([
+               'memberId', 'memberName', 'receiptNumber', 'amountETB',
+               'ethiopianMonth', 'ethiopianYear', 'paymentMethod', 'recordedBy', 'status'
+             ]) &&
+             data.keys().hasOnly([
+               'memberId', 'memberName', 'receiptNumber', 'amountETB',
+               'ethiopianMonth', 'ethiopianYear', 'paymentMethod',
+               'transactionReference', 'proofFileUrl', 'proofFileName',
+               'notes', 'pledgeId', 'obligationId', 'paymentDate',
+               'isAdvancePayment', 'verifiedBy', 'verifiedByName', 'verifiedAt',
+               'verificationNotes', 'reversalReason', 'reversedBy', 'reversedAt',
+               'recordedBy', 'status', 'createdAt', 'updatedAt'
+             ]) &&
+             data.memberId is string && data.memberId.size() > 0 && data.memberId.size() <= 64 &&
+             data.memberName is string && data.memberName.size() > 0 && data.memberName.size() <= 120 &&
+             data.receiptNumber is string && data.receiptNumber.size() > 0 && data.receiptNumber.size() <= 40 &&
+             data.amountETB is number && data.amountETB > 0 && data.amountETB <= 1000000000 &&
+             data.ethiopianMonth is string && data.ethiopianMonth.size() > 0 && data.ethiopianMonth.size() <= 30 &&
+             data.ethiopianYear is number &&
+             data.paymentMethod in ['bank_transfer', 'telebirr', 'ebirr', 'cash', 'other', 'cbe', 'awash', 'cbe_birr'] &&
+             data.recordedBy is string && data.recordedBy.size() > 0 && data.recordedBy.size() <= 128 &&
+             data.status in ['completed', 'verified', 'pending', 'voided'] &&
+             (!('transactionReference' in data) || (data.transactionReference is string && data.transactionReference.size() <= 100)) &&
+             (!('proofFileUrl' in data) || (data.proofFileUrl is string && data.proofFileUrl.size() <= 250000)) &&
+             (!('proofFileName' in data) || (data.proofFileName is string && data.proofFileName.size() <= 120)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+             (!('pledgeId' in data) || (data.pledgeId is string && data.pledgeId.size() <= 128)) &&
+             (!('obligationId' in data) || (data.obligationId is string && data.obligationId.size() <= 128)) &&
+             (!('paymentDate' in data) || (data.paymentDate is string && data.paymentDate.size() <= 64)) &&
+             (!('isAdvancePayment' in data) || data.isAdvancePayment is bool) &&
+             (!('verifiedBy' in data) || (data.verifiedBy is string && data.verifiedBy.size() <= 128)) &&
+             (!('verifiedByName' in data) || (data.verifiedByName is string && data.verifiedByName.size() <= 120)) &&
+             (!('verifiedAt' in data) || (data.verifiedAt is string && data.verifiedAt.size() <= 64)) &&
+             (!('verificationNotes' in data) || (data.verificationNotes is string && data.verificationNotes.size() <= 300)) &&
+             (!('reversalReason' in data) || (data.reversalReason is string && data.reversalReason.size() <= 240)) &&
+             (!('reversedBy' in data) || (data.reversedBy is string && data.reversedBy.size() <= 128)) &&
+             (!('reversedAt' in data) || (data.reversedAt is string && data.reversedAt.size() <= 64)) &&
+             (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64)) &&
+             (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
+    match /contributions/{contributionId} {
+      allow list: if isAuditor() || (isSignedIn() && resource.data.recordedBy == request.auth.uid);
+      allow get: if isAuditor() || (isSignedIn() && resource.data.recordedBy == request.auth.uid);
+      allow create: if isSignedIn() &&
+                       !isOnlyAuditor() &&
+                       isValidId(contributionId) &&
+                       isValidContribution(incoming()) &&
+                       incoming().recordedBy == request.auth.uid &&
+                       (isFinanceOfficer() || (incoming().status == 'pending' && !('verificationNotes' in incoming())));
+      allow update: if isSignedIn() && !isOnlyAuditor() && isValidId(contributionId) && isValidContribution(incoming()) &&
+                       incoming().recordedBy == existing().recordedBy &&
+                       (isFinanceOfficer() || (existing().recordedBy == request.auth.uid &&
+                         existing().status == 'pending' &&
+                         incoming().status == 'pending' &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'amountETB', 'ethiopianMonth', 'ethiopianYear',
+                           'paymentMethod', 'transactionReference',
+                           'proofFileUrl', 'proofFileName', 'notes',
+                           'paymentDate', 'updatedAt'
+                         ])));
+      allow delete: if isAdmin() && isValidId(contributionId);
+    }
+
+    // Notifications Collection
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+               'eventType', 'channel', 'title', 'message',
+               'deliveryStatus', 'read', 'createdBy', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'recipientMemberId', 'recipientName', 'eventType', 'channel',
+               'title', 'message', 'dedupeKey', 'deliveryStatus', 'read',
+               'ethiopianMonth', 'ethiopianYear', 'createdBy', 'createdAt'
+             ]) &&
+             (!('recipientMemberId' in data) || (data.recipientMemberId is string && data.recipientMemberId.size() <= 30)) &&
+             (!('recipientName' in data) || (data.recipientName is string && data.recipientName.size() <= 120)) &&
+             data.eventType in [
+               'pledge_registered', 'pledge_amended', 'monthly_reminder',
+               'payment_recorded', 'payment_verified', 'partial_payment',
+               'outstanding_reminder', 'pledge_status_changed'
+             ] &&
+             data.channel in ['website', 'telegram', 'whatsapp', 'sms', 'email'] &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 140 &&
+             data.message is string && data.message.size() > 0 && data.message.size() <= 500 &&
+             (!('dedupeKey' in data) || (data.dedupeKey is string && data.dedupeKey.size() <= 120)) &&
+             data.deliveryStatus in ['recorded', 'sent', 'failed'] &&
+             data.read is bool &&
+             (!('ethiopianMonth' in data) || (data.ethiopianMonth is string && data.ethiopianMonth.size() <= 30)) &&
+             (!('ethiopianYear' in data) || data.ethiopianYear is number) &&
+             data.createdBy is string && data.createdBy.size() > 0 && data.createdBy.size() <= 128 &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64;
+    }
+
+    match /notifications/{notificationId} {
+      allow list: if isAuditor() || (isSignedIn() && resource.data.createdBy == request.auth.uid);
+      allow get: if isAuditor() || (isSignedIn() && resource.data.createdBy == request.auth.uid);
+      allow create: if isFinanceOfficer() && isValidId(notificationId) && isValidNotification(incoming()) && incoming().createdBy == request.auth.uid;
+      allow update: if isFinanceOfficer() && isValidId(notificationId) && isValidNotification(incoming()) &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['read', 'deliveryStatus']);
+      allow delete: if isAdmin() && isValidId(notificationId);
+    }
+
+    // Center Settings Collection
+    function isValidSetting(data) {
+      return data.keys().hasAll(['centerName']) &&
+             data.keys().hasOnly([
+               'centerName', 'phone', 'email', 'bankAccountDetails',
+               'bankInfoImage', 'monthlyTargetETB', 'defaultCurrency',
+               'financialYear', 'calendarSystem', 'memberIdFormat',
+               'pledgeRefFormat', 'receiptFormat', 'reminderDayOfMonth',
+               'enabledChannels', 'enabledEvents', 'allowAdvancePayments',
+               'requirePaymentVerification', 'allowMemberSelfRegistration',
+               'updatedBy', 'updatedAt'
+             ]) &&
+             data.centerName is string && data.centerName.size() > 0 && data.centerName.size() <= 150 &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 100)) &&
+             (!('bankAccountDetails' in data) || (data.bankAccountDetails is string && data.bankAccountDetails.size() <= 500)) &&
+             (!('bankInfoImage' in data) || (data.bankInfoImage is string && data.bankInfoImage.size() <= 250000)) &&
+             (!('monthlyTargetETB' in data) || (data.monthlyTargetETB is number && data.monthlyTargetETB >= 0 && data.monthlyTargetETB <= 1000000000)) &&
+             (!('defaultCurrency' in data) || data.defaultCurrency == 'ETB') &&
+             (!('financialYear' in data) || (data.financialYear is number && data.financialYear >= 2000 && data.financialYear <= 2200)) &&
+             (!('calendarSystem' in data) || data.calendarSystem in ['ethiopian', 'gregorian']) &&
+             (!('memberIdFormat' in data) || (data.memberIdFormat is string && data.memberIdFormat.size() <= 40)) &&
+             (!('pledgeRefFormat' in data) || (data.pledgeRefFormat is string && data.pledgeRefFormat.size() <= 40)) &&
+             (!('receiptFormat' in data) || (data.receiptFormat is string && data.receiptFormat.size() <= 40)) &&
+             (!('reminderDayOfMonth' in data) || (data.reminderDayOfMonth is number && data.reminderDayOfMonth >= 1 && data.reminderDayOfMonth <= 28)) &&
+             (!('enabledChannels' in data) || (data.enabledChannels is list && data.enabledChannels.size() <= 5 && (data.enabledChannels.size() == 0 || data.enabledChannels[0] is string))) &&
+             (!('enabledEvents' in data) || (data.enabledEvents is list && data.enabledEvents.size() <= 10 && (data.enabledEvents.size() == 0 || data.enabledEvents[0] is string))) &&
+             (!('allowAdvancePayments' in data) || data.allowAdvancePayments is bool) &&
+             (!('requirePaymentVerification' in data) || data.requirePaymentVerification is bool) &&
+             (!('allowMemberSelfRegistration' in data) || data.allowMemberSelfRegistration is bool) &&
+             (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128)) &&
+             (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
+    match /settings/{settingId} {
+      allow get: if isSignedIn();
+      allow list: if isAuditor();
+      allow create, update: if isAdmin() && isValidId(settingId) && isValidSetting(incoming());
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    // Audit Logs Collection (Append-only accountability trail)
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+               'action', 'targetType', 'targetId', 'targetLabel',
+               'actorUid', 'actorEmail', 'timestamp'
+             ]) &&
+             data.keys().hasOnly([
+               'action', 'targetType', 'targetId', 'targetLabel',
+               'details', 'actorUid', 'actorEmail', 'actorName', 'timestamp'
+             ]) &&
+             data.action in [
+               'member_created', 'member_updated', 'member_deleted',
+               'pledge_created', 'pledge_amended', 'pledge_status_changed', 'obligation_generated',
+               'contribution_created', 'contribution_updated', 'contribution_verified', 'contribution_deleted',
+               'payment_reversed', 'notification_sent',
+               'admin_granted', 'admin_revoked', 'settings_updated'
+             ] &&
+             data.targetType in ['member', 'pledge', 'obligation', 'contribution', 'notification', 'admin', 'settings'] &&
+             data.targetId is string && data.targetId.size() > 0 && data.targetId.size() <= 128 &&
+             data.targetLabel is string && data.targetLabel.size() > 0 && data.targetLabel.size() <= 160 &&
+             (!('details' in data) || (data.details is string && data.details.size() <= 300)) &&
+             data.actorUid is string && data.actorUid.size() > 0 && data.actorUid.size() <= 128 &&
+             data.actorEmail is string && data.actorEmail.size() > 0 && data.actorEmail.size() <= 120 &&
+             (!('actorName' in data) || (data.actorName is string && data.actorName.size() <= 120)) &&
+             data.timestamp is timestamp &&
+             data.timestamp == request.time;
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isAuditor() || (isSignedIn() && resource.data.actorUid == request.auth.uid);
+      allow list: if isAuditor() || (isSignedIn() && resource.data.actorUid == request.auth.uid);
+      allow create: if isSignedIn() &&
+                       !isOnlyAuditor() &&
+                       isValidId(logId) &&
+                       isValidAuditLog(incoming()) &&
+                       incoming().actorUid == request.auth.uid &&
+                       (!(incoming().action in ['admin_granted', 'admin_revoked']) || isOwner()) &&
+                       (!(incoming().action in ['settings_updated', 'member_deleted', 'contribution_deleted']) || isAdmin()) &&
+                       (!(incoming().action in [
+                         'pledge_created', 'pledge_amended', 'pledge_status_changed',
+                         'obligation_generated', 'contribution_verified', 'payment_reversed', 'notification_sent'
+                       ]) || isFinanceOfficer());
+      allow update, delete: if false;
+    }
+
+    // Zero-PII Shared Sequence Counters Collection (/counters/member_sequence)
+    function isValidCounter(data) {
+      return data.keys().hasAll(['lastSequence', 'updatedBy', 'updatedAt']) &&
+             data.keys().hasOnly(['lastSequence', 'updatedBy', 'updatedAt']) &&
+             data.lastSequence is int && data.lastSequence >= 0 && data.lastSequence <= 1000000 &&
+             data.updatedBy is string && data.updatedBy.size() > 0 && data.updatedBy.size() <= 128 &&
+             data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
+    }
+
+    match /counters/{counterId} {
+      allow get: if isSignedIn() && isValidId(counterId);
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+                       !isOnlyAuditor() &&
+                       counterId == 'member_sequence' &&
+                       isValidCounter(incoming()) &&
+                       incoming().updatedBy == request.auth.uid &&
+                       (isFinanceOfficer() || incoming().lastSequence == 1);
+      allow update: if isSignedIn() &&
+                       !isOnlyAuditor() &&
+                       counterId == 'member_sequence' &&
+                       isValidCounter(incoming()) &&
+                       incoming().updatedBy == request.auth.uid &&
+                       (isFinanceOfficer() || incoming().lastSequence == existing().lastSequence + 1);
+      allow delete: if isAdmin() && isValidId(counterId);
+    }
+
+    // Public Member Registration Intake Queue (Anyone can submit via invite link; zero public read/list)
+    function isValidPublicRegistration(data) {
+      return data.keys().hasAll([
+               'referenceCode', 'fullName', 'phoneNumber', 'monthlyPledgeETB',
+               'status', 'reviewStatus', 'source', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'referenceCode', 'fullName', 'phoneNumber', 'altPhoneNumber', 'gender',
+               'email', 'memberAccountEmail', 'telegramUsername', 'whatsappPhone',
+               'monthlyPledgeETB', 'status', 'category', 'city', 'kebele',
+               'registrationDate', 'notes', 'inviteToken', 'source',
+               'reviewStatus', 'submittedByUid',
+               'reviewedBy', 'reviewedByEmail', 'reviewedAt', 'approvedMemberId', 'reviewNotes',
+               'createdAt'
+             ]) &&
+             data.referenceCode is string && data.referenceCode.size() >= 6 && data.referenceCode.size() <= 40 &&
+             data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+             data.phoneNumber is string && data.phoneNumber.size() >= 6 && data.phoneNumber.size() <= 30 &&
+             (!('altPhoneNumber' in data) || (data.altPhoneNumber is string && data.altPhoneNumber.size() <= 30)) &&
+             (!('gender' in data) || data.gender in ['male', 'female', 'unspecified']) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 100)) &&
+             (!('memberAccountEmail' in data) || (data.memberAccountEmail is string && data.memberAccountEmail.size() <= 100)) &&
+             (!('telegramUsername' in data) || (data.telegramUsername is string && data.telegramUsername.size() <= 64)) &&
+             (!('whatsappPhone' in data) || (data.whatsappPhone is string && data.whatsappPhone.size() <= 30)) &&
+             data.monthlyPledgeETB is number && data.monthlyPledgeETB >= 0 && data.monthlyPledgeETB <= 1000000000 &&
+             data.status in ['monthly', 'semi_annual', 'annual', 'active', 'inactive'] &&
+             (!('category' in data) || data.category in ['student', 'merchant', 'gov_employee', 'self_employed', 'ngo', 'other', 'teacher', 'supporter']) &&
+             (!('city' in data) || (data.city is string && data.city.size() <= 80)) &&
+             (!('kebele' in data) || (data.kebele is string && data.kebele.size() <= 80)) &&
+             (!('registrationDate' in data) || (data.registrationDate is string && data.registrationDate.size() <= 64)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+             (!('inviteToken' in data) || (data.inviteToken is string && data.inviteToken.size() <= 160)) &&
+             data.source == 'public_link' &&
+             data.reviewStatus in ['pending_review', 'approved', 'rejected'] &&
+             (!('submittedByUid' in data) || (data.submittedByUid is string && data.submittedByUid.size() <= 128)) &&
+             (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 128)) &&
+             (!('reviewedByEmail' in data) || (data.reviewedByEmail is string && data.reviewedByEmail.size() <= 120)) &&
+             (!('reviewedAt' in data) || (data.reviewedAt is string && data.reviewedAt.size() <= 64)) &&
+             (!('approvedMemberId' in data) || (data.approvedMemberId is string && data.approvedMemberId.size() <= 30)) &&
+             (!('reviewNotes' in data) || (data.reviewNotes is string && data.reviewNotes.size() <= 300)) &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64;
+    }
+
+    match /public_registrations/{regId} {
+      // Zero public read/list exposure: only center staff can view submitted registrations
+      allow get: if isAuditor() && isValidId(regId);
+      allow list: if isAuditor();
+      // Anyone (guests, members, staff) can submit via the registration link with strict schema & pending_review lock
+      allow create: if isValidId(regId) &&
+                       isValidPublicRegistration(incoming()) &&
+                       incoming().reviewStatus == 'pending_review' &&
+                       !('reviewedBy' in incoming()) &&
+                       !('reviewedByEmail' in incoming()) &&
+                       !('reviewedAt' in incoming()) &&
+                       !('approvedMemberId' in incoming()) &&
+                       !('reviewNotes' in incoming()) &&
+                       (!('submittedByUid' in incoming()) || (isSignedIn() && incoming().submittedByUid == request.auth.uid));
+      // Only Finance Officers, Admins, and Owners can approve/reject queued registrations
+      allow update: if isFinanceOfficer() &&
+                       isValidId(regId) &&
+                       isValidPublicRegistration(incoming()) &&
+                       incoming().referenceCode == existing().referenceCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().source == existing().source &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'reviewStatus', 'reviewedBy', 'reviewedByEmail',
+                         'reviewedAt', 'approvedMemberId', 'reviewNotes'
+                       ]);
+      allow delete: if isAdmin() && isValidId(regId);
+    }
+
+    // Zero-PII Live Member Verification & Payment Status Lookup (single-doc get only; NO public list)
+    function isValidMemberLivePass(data, passKey) {
+      return data.keys().hasAll([
+               'passKey', 'memberId', 'memberName', 'gender', 'ethiopianYear',
+               'monthlyPledgeETB', 'annualPledgeETB', 'totalContributedETB', 'remainingPledgeETB',
+               'paidMonthsCount', 'progressPct', 'monthStatuses', 'monthAmounts',
+               'paymentStatus', 'issuedDateIso', 'checksum', 'updatedAt', 'updatedBy'
+             ]) &&
+             data.keys().hasOnly([
+               'passKey', 'memberId', 'memberName', 'gender', 'ethiopianYear',
+               'monthlyPledgeETB', 'annualPledgeETB', 'totalContributedETB', 'remainingPledgeETB',
+               'paidMonthsCount', 'progressPct', 'monthStatuses', 'monthAmounts',
+               'paymentStatus', 'latestReceiptNumber', 'latestPaymentDate',
+               'issuedDateIso', 'checksum', 'updatedAt', 'updatedBy'
+             ]) &&
+             data.passKey is string && data.passKey == passKey && data.passKey.size() > 0 && data.passKey.size() <= 80 &&
+             data.passKey.matches('^[a-zA-Z0-9_\\-]+$') &&
+             data.memberId is string && data.memberId.size() > 0 && data.memberId.size() <= 40 &&
+             data.memberName is string && data.memberName.size() > 0 && data.memberName.size() <= 120 &&
+             data.gender in ['male', 'female', 'unspecified'] &&
+             data.ethiopianYear is number && data.ethiopianYear >= 2000 && data.ethiopianYear <= 2200 &&
+             data.monthlyPledgeETB is number && data.monthlyPledgeETB >= 0 && data.monthlyPledgeETB <= 1000000000 &&
+             data.annualPledgeETB is number && data.annualPledgeETB >= 0 && data.annualPledgeETB <= 12000000000 &&
+             data.totalContributedETB is number && data.totalContributedETB >= 0 && data.totalContributedETB <= 100000000000 &&
+             data.remainingPledgeETB is number && data.remainingPledgeETB >= 0 && data.remainingPledgeETB <= 12000000000 &&
+             data.paidMonthsCount is number && data.paidMonthsCount >= 0 && data.paidMonthsCount <= 12 &&
+             data.progressPct is number && data.progressPct >= 0 && data.progressPct <= 100 &&
+             data.monthStatuses is list && data.monthStatuses.size() == 12 &&
+             data.monthStatuses[0] in ['paid', 'partial', 'unpaid_due', 'upcoming'] &&
+             data.monthStatuses.hasOnly(['paid', 'partial', 'unpaid_due', 'upcoming']) &&
+             data.monthAmounts is list && data.monthAmounts.size() == 12 &&
+             data.monthAmounts[0] is number && data.monthAmounts[0] >= 0 &&
+             data.paymentStatus in ['paid_up', 'partial', 'unpaid_due', 'upcoming'] &&
+             (!('latestReceiptNumber' in data) || (data.latestReceiptNumber is string && data.latestReceiptNumber.size() <= 40)) &&
+             (!('latestPaymentDate' in data) || (data.latestPaymentDate is string && data.latestPaymentDate.size() <= 64)) &&
+             data.issuedDateIso is string && data.issuedDateIso.size() > 0 && data.issuedDateIso.size() <= 32 &&
+             data.checksum is string && data.checksum.size() > 0 && data.checksum.size() <= 40 &&
+             data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64 &&
+             data.updatedBy is string && data.updatedBy.size() > 0 && data.updatedBy.size() <= 128;
+    }
+
+    match /member_live_passes/{passKey} {
+      // Public exact-key lookup only (prevents directory enumeration; zero PII stored)
+      allow get: if isValidId(passKey);
+      allow list: if isAuditor();
+      allow create, update: if isFinanceOfficer() &&
+                               isValidId(passKey) &&
+                               isValidMemberLivePass(incoming(), passKey) &&
+                               incoming().updatedBy == request.auth.uid;
+      allow delete: if isAdmin() && isValidId(passKey);
+    }
+
+    // Daily Qur'an Hifz Session Attendance Records (staff-only read; finance officer/admin write; admin delete)
+    function isValidHifzAttendance(data, recordId) {
+      return data.keys().hasAll([
+               'recordId', 'memberId', 'memberName', 'dateKey',
+               'ethiopianDateLabel', 'ethiopianYear', 'sessionType',
+               'timeLabel', 'checkedInAtIso', 'scanSource', 'verified', 'recordedBy'
+             ]) &&
+             data.keys().hasOnly([
+               'recordId', 'memberId', 'memberName', 'dateKey',
+               'ethiopianDateLabel', 'ethiopianYear', 'sessionType', 'halqa',
+               'timeLabel', 'checkedInAtIso', 'scanSource', 'verified',
+               'recordedBy', 'recordedByName', 'notes'
+             ]) &&
+             data.recordId is string && data.recordId == recordId &&
+             data.recordId.size() > 0 && data.recordId.size() <= 128 &&
+             data.recordId.matches('^[a-zA-Z0-9_\\-]+$') &&
+             data.memberId is string && data.memberId.size() > 0 && data.memberId.size() <= 40 &&
+             data.memberName is string && data.memberName.size() > 0 && data.memberName.size() <= 120 &&
+             data.dateKey is string && data.dateKey.size() == 10 &&
+             data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+             data.ethiopianDateLabel is string && data.ethiopianDateLabel.size() > 0 && data.ethiopianDateLabel.size() <= 64 &&
+             data.ethiopianYear is number && data.ethiopianYear >= 2000 && data.ethiopianYear <= 2200 &&
+             data.sessionType in ['fajr', 'morning', 'afternoon', 'maghrib', 'full_day'] &&
+             (!('halqa' in data) || (data.halqa is string && data.halqa.size() <= 60)) &&
+             data.timeLabel is string && data.timeLabel.size() > 0 && data.timeLabel.size() <= 24 &&
+             data.checkedInAtIso is string && data.checkedInAtIso.size() > 0 && data.checkedInAtIso.size() <= 64 &&
+             data.scanSource in ['qr_camera', 'qr_image', 'qr_manual', 'manual_select'] &&
+             data.verified is bool &&
+             data.recordedBy is string && data.recordedBy.size() > 0 && data.recordedBy.size() <= 128 &&
+             (!('recordedByName' in data) || (data.recordedByName is string && data.recordedByName.size() <= 120)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 240));
+    }
+
+    match /hifz_attendance/{recordId} {
+      allow get: if isAuditor() && isValidId(recordId);
+      allow list: if isAuditor();
+      allow create: if isFinanceOfficer() &&
+                       isValidId(recordId) &&
+                       isValidHifzAttendance(incoming(), recordId) &&
+                       incoming().recordedBy == request.auth.uid;
+      allow update: if isFinanceOfficer() &&
+                       isValidId(recordId) &&
+                       isValidHifzAttendance(incoming(), recordId) &&
+                       incoming().recordedBy == existing().recordedBy &&
+                       incoming().memberId == existing().memberId &&
+                       incoming().dateKey == existing().dateKey;
+      allow delete: if isAdmin() && isValidId(recordId);
+    }
+  }
+}

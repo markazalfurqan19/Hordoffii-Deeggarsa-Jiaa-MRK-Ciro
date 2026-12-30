@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="om">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0B3B2B" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('ALFURQAN_theme') || localStorage.getItem('alfurqaan_theme');
+          var theme =
+            saved === 'deep-blue-emerald'
+              ? 'deep-blue-emerald'
+              : saved === 'dark'
+              ? 'dark'
+              : 'light';
+          var isDark = theme !== 'light';
+          var root = document.documentElement;
+          root.setAttribute('data-theme', theme);
+          root.classList.toggle('dark', isDark);
+          root.style.colorScheme = isDark ? 'dark' : 'light';
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute(
+              'content',
+              theme === 'deep-blue-emerald' ? '#051026' : theme === 'dark' ? '#04120C' : '#F3EFE6'
+            );
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Al-Furqaan" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png?v=3" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=3" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=3" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico?v=3" sizes="16x16 32x32 48x48" />
+    <link rel="shortcut icon" href="/favicon.ico?v=3" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png?v=3" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/pwa-512x512.png?v=3" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />
+    <link rel="image_src" href="%APP_OG_BASE_URL%/og-image.jpg" />
+    <link rel="canonical" href="%APP_OG_BASE_URL%/" />
+
+    <title>Sirna Buusii Miseensaa Al-Furqaan</title>
+    <meta
+      name="description"
+      content="Giddu-gala Hifzii Qur’aanaa Al-Furqaan: Sirna to'annoo miseensotaa, buusii ji'aa, kaffaltii, nagahee PDF fi gabaasa faayinaansii."
+    />
+
+    <!-- OpenGraph / WhatsApp / Telegram / Facebook / LinkedIn Rich Link Preview -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Sirna Buusii Miseensaa Al-Furqaan" />
+    <meta property="og:locale" content="om_ET" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:url" content="%APP_OG_BASE_URL%/" />
+    <meta property="og:title" content="Sirna Buusii Miseensaa Al-Furqaan" />
+    <meta
+      property="og:description"
+      content="Giddu-gala Hifzii Qur’aanaa Al-Furqaan: Sirna to'annoo miseensotaa, buusii ji'aa, kaffaltii, nagahee PDF fi gabaasa faayinaansii."
+    />
+    <meta property="og:image" content="%APP_OG_BASE_URL%/og-image.jpg" />
+    <meta property="og:image:url" content="%APP_OG_BASE_URL%/og-image.jpg" />
+    <meta property="og:image:secure_url" content="%APP_OG_BASE_URL%/og-image.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Giddu-gala Hifzii Qur'aanaa Al-Furqaan official logo and digital portal card"
+    />
+
+    <!-- WhatsApp / Google Chat Microdata Fallback -->
+    <meta itemprop="name" content="Sirna Buusii Miseensaa Al-Furqaan" />
+    <meta
+      itemprop="description"
+      content="Giddu-gala Hifzii Qur’aanaa Al-Furqaan: Sirna to'annoo miseensotaa, buusii ji'aa, kaffaltii, nagahee PDF fi gabaasa faayinaansii."
+    />
+    <meta itemprop="image" content="%APP_OG_BASE_URL%/og-image.jpg" />
+
+    <!-- Twitter / X Large Summary Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="%APP_OG_BASE_URL%/" />
+    <meta name="twitter:title" content="Sirna Buusii Miseensaa Al-Furqaan" />
+    <meta
+      name="twitter:description"
+      content="Giddu-gala Hifzii Qur’aanaa Al-Furqaan: Sirna to'annoo miseensotaa, buusii ji'aa, kaffaltii, nagahee PDF fi gabaasa faayinaansii."
+    />
+    <meta name="twitter:image" content="%APP_OG_BASE_URL%/og-image.jpg" />
+    <meta name="twitter:image:src" content="%APP_OG_BASE_URL%/og-image.jpg" />
+    <meta
+      name="twitter:image:alt"
+      content="Giddu-gala Hifzii Qur'aanaa Al-Furqaan official logo and digital portal card"
+    />
+
+    <!-- Schema.org Structured Data -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "name": "Giddu-gala Hifzii Qur'aanaa Al-Furqaan",
+            "url": "%APP_OG_BASE_URL%/",
+            "logo": "%APP_OG_BASE_URL%/assets/aistudio/loog_6003b99d.jpg",
+            "image": "%APP_OG_BASE_URL%/og-image.jpg",
+            "address": {
+              "@type": "PostalAddress",
+              "addressLocality": "Chiro",
+              "addressRegion": "Oromia",
+              "addressCountry": "ET"
+            }
+          },
+          {
+            "@type": "WebApplication",
+            "name": "Sirna Buusii Miseensaa Al-Furqaan",
+            "url": "%APP_OG_BASE_URL%/",
+            "applicationCategory": "FinanceApplication",
+            "operatingSystem": "All",
+            "image": "%APP_OG_BASE_URL%/og-image.jpg",
+            "description": "Giddu-gala Hifzii Qur'aanaa Al-Furqaan: Sirna to'annoo miseensotaa, buusii ji'aa, kaffaltii, nagahee PDF fi gabaasa faayinaansii.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "ETB"
+            }
+          }
+        ]
+      }
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Manrope:wght@500;600;700;800&family=Noto+Sans+Ethiopic:wght@400;600;700&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script src="https://telegram.org/js/telegram-web-app.js" async></script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
