@@ -105,7 +105,7 @@ test('evaluateMemberYearMonthCards classifies Paid, Current Month Day 1-20 (YERO
   assert.equal(amajjii.status, 'upcoming');
   assert.equal(amajjii.oromoStatusText, 'YEROON HIN GEENYE');
 
-  // Day 21+: current month (Sadaasa) has passed Day 20 -> HIN KAFFALAMNE
+  // Day 21+: current month (Sadaasa) has passed Day 20 -> HIN KAFFALE
   const resultDay21 = evaluateMemberYearMonthCards({
     row,
     ethiopianYear: 2019,
@@ -114,7 +114,7 @@ test('evaluateMemberYearMonthCards classifies Paid, Current Month Day 1-20 (YERO
   const sadaasaDay21 = resultDay21.monthCells.find((c) => c.month === 'Sadaasa')!;
   assert.equal(sadaasaDay21.status, 'unpaid_due');
   assert.equal(sadaasaDay21.subTag, '(Current Month)');
-  assert.equal(sadaasaDay21.oromoStatusText, 'HIN KAFFALAMNE');
+  assert.equal(sadaasaDay21.oromoStatusText, 'HIN KAFFALE');
 
   assert.equal(formatMemberSexLabel('female'), 'Female (Dubartii)');
   assert.equal(formatMemberSexOromoLabel('female'), 'Dubartii');
@@ -148,4 +148,49 @@ test('buildMemberIdCardShareBundle generates an unmerged Member ID Report Link (
   assert.match(bundle.whatsappUrl, /^https:\/\/wa\.me\/251922334455\?text=/);
   assert.match(bundle.telegramUrl, /^https:\/\/t\.me\//);
   assert.match(bundle.smsUrl, /^sms:0911223344\?body=/);
+});
+
+test('evaluateMemberYearMonthCards leaves months before registrationDate blank and counts unpaid status from registration month onward', () => {
+  // 15/03/2019 E.C. (Sadaasa 15, 2019 E.C.) -> Fulbaana & Onkololeessa are before registration
+  const row = makeRow({ Muddee: 500 });
+  row.member.registrationDate = '15/03/2019';
+
+  const result = evaluateMemberYearMonthCards({
+    row,
+    ethiopianYear: 2019,
+    nowEth: { month: 'Amajjii', year: 2019, day: 10, monthNumber: 5 },
+  });
+
+  const fulbaana = result.monthCells.find((c) => c.month === 'Fulbaana')!;
+  const onko = result.monthCells.find((c) => c.month === 'Onkololeessa')!;
+  const sadaasa = result.monthCells.find((c) => c.month === 'Sadaasa')!;
+  const muddee = result.monthCells.find((c) => c.month === 'Muddee')!;
+  const amajjii = result.monthCells.find((c) => c.month === 'Amajjii')!;
+
+  assert.equal(fulbaana.isBeforeRegistration, true);
+  assert.equal(fulbaana.oromoStatusText, '');
+  assert.equal(fulbaana.status, 'upcoming');
+  assert.equal(onko.isBeforeRegistration, true);
+  assert.equal(onko.oromoStatusText, '');
+  assert.equal(sadaasa.isBeforeRegistration, false);
+  assert.equal(sadaasa.status, 'unpaid_due');
+  assert.equal(sadaasa.oromoStatusText, 'HIN KAFFALE');
+  assert.equal(muddee.status, 'paid');
+  assert.equal(amajjii.status, 'upcoming');
+  assert.equal(amajjii.oromoStatusText, 'YEROON HIN GEENYE');
+  // 1 paid out of 10 eligible months (Sadaasa..Hagayya)
+  assert.equal(result.progressPct, 10);
+
+  // Retroactive payment recorded before registration month must still be shown as paid
+  const retroRow = makeRow({ Fulbaana: 500 });
+  retroRow.member.registrationDate = '15/03/2019';
+  const retroResult = evaluateMemberYearMonthCards({
+    row: retroRow,
+    ethiopianYear: 2019,
+    nowEth: { month: 'Amajjii', year: 2019, day: 10, monthNumber: 5 },
+  });
+  const retroFulbaana = retroResult.monthCells.find((c) => c.month === 'Fulbaana')!;
+  assert.equal(retroFulbaana.isBeforeRegistration, false);
+  assert.equal(retroFulbaana.status, 'paid');
+  assert.equal(retroFulbaana.oromoStatusText, 'KAFFALAME');
 });

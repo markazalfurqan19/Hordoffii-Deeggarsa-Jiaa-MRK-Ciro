@@ -1538,8 +1538,12 @@ export const MemberIdCardReportView: React.FC<MemberIdCardReportViewProps> = ({
                                         <div
                                           className={`col-span-7 px-1 py-1 flex items-center gap-1 font-extrabold ${textColor} min-w-0`}
                                         >
-                                          <MonthStatusBadgeIcon status={cell.status} size={14} />
-                                          <span className="truncate">{cell.oromoStatusText}</span>
+                                          {!cell.isBeforeRegistration && (
+                                            <>
+                                              <MonthStatusBadgeIcon status={cell.status} size={14} />
+                                              <span className="truncate">{cell.oromoStatusText}</span>
+                                            </>
+                                          )}
                                         </div>
                                       </div>
                                     );
@@ -1574,7 +1578,7 @@ export const MemberIdCardReportView: React.FC<MemberIdCardReportViewProps> = ({
                               <MonthStatusBadgeIcon status="unpaid_due" size={20} />
                               <div className="min-w-0">
                                 <div className="text-[11px] font-extrabold text-slate-950 leading-tight">
-                                  HIN KAFFALAMNE
+                                  HIN KAFFALE
                                 </div>
                                 <div className="text-[9.8px] font-semibold text-slate-700 leading-tight">
                                   Yeroon kaffaltii darbe, garuu kaffaltiin hin raawwatamne.

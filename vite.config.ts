@@ -178,7 +178,7 @@ function fullWebsiteSourcePlugin(): Plugin {
 }
 
 const DEFAULT_PUBLIC_APP_URL =
-  'https://ais-pre-3udpm6akbqg5z4ir5tkvhc-631843664803.europe-west3.run.app';
+  'https://hordoffii-deeggarsa-ji-aa-markaz-al-furqaan.ai.studio';
 
 function resolvePublicOgBaseUrl(raw?: string): string {
   const candidate = (raw || '').trim().replace(/\/+$/, '');

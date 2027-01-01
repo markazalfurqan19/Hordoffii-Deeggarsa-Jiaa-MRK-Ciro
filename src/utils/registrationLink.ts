@@ -117,7 +117,7 @@ export function buildMemberRegistrationUrl(params: {
     params.origin ||
     (typeof window !== 'undefined' && window.location?.origin
       ? `${window.location.origin}${window.location.pathname}`
-      : 'https://al-furqaan.org/');
+      : 'https://hordoffii-deeggarsa-ji-aa-markaz-al-furqaan.ai.studio/');
   const separator = baseOrigin.includes('?') ? '&' : '?';
   return `${baseOrigin}${separator}register=${token}`;
 }
@@ -181,16 +181,17 @@ export function parseMemberRegistrationToken(
 }
 
 const HONORIFIC_PREFIX_RE =
-  /^(obbo|aadde|ustaaz|ustaz|sheekh|sheikh|sh\.|dr\.|haajii|haji|prof\.|eng\.)\b/i;
+  /^(obbo\/aadde|obbo|aadde|ustaaz|ustaz|sheekh|sheikh|sh\.|dr\.|haajii|haji|prof\.|eng\.)\b/i;
 
 function formatMemberAddressedName(memberName: string, gender?: Member['gender']): string {
   const cleanName = memberName.trim();
-  if (!cleanName || HONORIFIC_PREFIX_RE.test(cleanName)) {
+  if (!cleanName) return 'Obbo/Aadde';
+  if (HONORIFIC_PREFIX_RE.test(cleanName)) {
     return cleanName;
   }
   if (gender === 'male') return `Obbo ${cleanName}`;
   if (gender === 'female') return `Aadde ${cleanName}`;
-  return cleanName;
+  return `Obbo/Aadde ${cleanName}`;
 }
 
 export function buildIdReportShareMessage(params: {

@@ -68,6 +68,7 @@ import {
   getMissingCriticalMemberFields,
   isElapsedOrCurrentPastDay20Period,
   isMemberEffectivelyActive,
+  isPeriodBeforeMemberRegistration,
 } from '../utils/financeEngine';
 import { downloadMemberContributionsExcel } from '../utils/excelExport';
 import { printSheetElement } from '../utils/printHelper';
@@ -1682,7 +1683,17 @@ export const MemberGeneralReportView: React.FC<MemberGeneralReportViewProps> = (
                               printVersion ? 'text-slate-700' : 'text-[#F3DF9E]'
                             }`}
                           >
-                            {focusedRow.monthsParticipated} / 12 {mr.monthsUnit} ·{' '}
+                            {focusedRow.monthsParticipated} /{' '}
+                            {ETHIOPIAN_MONTHS.filter(
+                              (month) =>
+                                (focusedRow.monthAmounts[month] || 0) > 0 ||
+                                !isPeriodBeforeMemberRegistration(
+                                  focusedRow.member,
+                                  selectedYear,
+                                  month
+                                )
+                            ).length}{' '}
+                            {mr.monthsUnit} ·{' '}
                             {formatETB(focusedRow.totalContributedETB)}
                           </span>
                           <PngExportButton
@@ -1723,23 +1734,45 @@ export const MemberGeneralReportView: React.FC<MemberGeneralReportViewProps> = (
                               const rightAmt = focusedRow.monthAmounts[rightMonth] || 0;
                               const leftPaid = leftAmt > 0;
                               const rightPaid = rightAmt > 0;
+                              const leftBeforeReg =
+                                !leftPaid &&
+                                isPeriodBeforeMemberRegistration(
+                                  focusedRow.member,
+                                  selectedYear,
+                                  leftMonth
+                                );
+                              const rightBeforeReg =
+                                !rightPaid &&
+                                isPeriodBeforeMemberRegistration(
+                                  focusedRow.member,
+                                  selectedYear,
+                                  rightMonth
+                                );
                               const leftPastUnpaid =
                                 !leftPaid &&
+                                !leftBeforeReg &&
                                 focusedRow.monthlyPledgeETB > 0 &&
                                 isElapsedOrCurrentPastDay20Period(selectedYear, leftMonth, currentEth);
                               const rightPastUnpaid =
                                 !rightPaid &&
+                                !rightBeforeReg &&
                                 focusedRow.monthlyPledgeETB > 0 &&
                                 isElapsedOrCurrentPastDay20Period(selectedYear, rightMonth, currentEth);
 
-                              const formatStatusLabel = (paid: boolean, pastUnpaid: boolean) =>
-                                paid
+                              const formatStatusLabel = (
+                                paid: boolean,
+                                pastUnpaid: boolean,
+                                beforeReg: boolean
+                              ) =>
+                                beforeReg
+                                  ? ''
+                                  : paid
                                   ? lang === 'om'
                                     ? 'Kafaleera'
                                     : 'Paid'
                                   : pastUnpaid
                                   ? lang === 'om'
-                                    ? 'Hin Kaffalamin'
+                                    ? 'Hin Kaffale'
                                     : 'Unpaid (Past)'
                                   : lang === 'om'
                                   ? 'Eegama'
@@ -1764,7 +1797,7 @@ export const MemberGeneralReportView: React.FC<MemberGeneralReportViewProps> = (
                                         : 'text-slate-400'
                                     }`}
                                   >
-                                    {formatStatusLabel(leftPaid, leftPastUnpaid)}
+                                    {formatStatusLabel(leftPaid, leftPastUnpaid, leftBeforeReg)}
                                   </td>
                                   <td
                                     className={`py-2 px-2.5 text-right font-mono-tabular font-bold border-r border-slate-200 whitespace-nowrap ${
@@ -1775,7 +1808,7 @@ export const MemberGeneralReportView: React.FC<MemberGeneralReportViewProps> = (
                                         : 'text-slate-400'
                                     }`}
                                   >
-                                    {leftPaid ? formatETB(leftAmt) : '—'}
+                                    {leftBeforeReg ? '' : leftPaid ? formatETB(leftAmt) : '—'}
                                   </td>
 
                                   <td className="py-2 px-2.5 text-center font-mono-tabular text-slate-400">
@@ -1795,7 +1828,7 @@ export const MemberGeneralReportView: React.FC<MemberGeneralReportViewProps> = (
                                         : 'text-slate-400'
                                     }`}
                                   >
-                                    {formatStatusLabel(rightPaid, rightPastUnpaid)}
+                                    {formatStatusLabel(rightPaid, rightPastUnpaid, rightBeforeReg)}
                                   </td>
                                   <td
                                     className={`py-2 px-2.5 text-right font-mono-tabular font-bold whitespace-nowrap ${
@@ -1806,7 +1839,7 @@ export const MemberGeneralReportView: React.FC<MemberGeneralReportViewProps> = (
                                         : 'text-slate-400'
                                     }`}
                                   >
-                                    {rightPaid ? formatETB(rightAmt) : '—'}
+                                    {rightBeforeReg ? '' : rightPaid ? formatETB(rightAmt) : '—'}
                                   </td>
                                 </tr>
                               );
@@ -1821,8 +1854,18 @@ export const MemberGeneralReportView: React.FC<MemberGeneralReportViewProps> = (
                               }
                             >
                               <td colSpan={3} className="py-2 px-3">
-                                {mr.columns.monthsParticipated}: {focusedRow.monthsParticipated} / 12 ·{' '}
-                                {mr.columns.missedPastMonthsShort}: {focusedRow.missedPastMonthsCount} /{' '}
+                                {mr.columns.monthsParticipated}: {focusedRow.monthsParticipated} /{' '}
+                                {ETHIOPIAN_MONTHS.filter(
+                                  (month) =>
+                                    (focusedRow.monthAmounts[month] || 0) > 0 ||
+                                    !isPeriodBeforeMemberRegistration(
+                                      focusedRow.member,
+                                      selectedYear,
+                                      month
+                                    )
+                                ).length}{' '}
+                                · {mr.columns.missedPastMonthsShort}:{' '}
+                                {focusedRow.missedPastMonthsCount} /{' '}
                                 {focusedRow.pastElapsedMonthsCount}
                               </td>
                               <td colSpan={5} className="py-2 px-3 text-right font-mono-tabular">

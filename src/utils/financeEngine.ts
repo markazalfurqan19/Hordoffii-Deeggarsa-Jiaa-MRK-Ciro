@@ -101,6 +101,28 @@ export function isElapsedOrCurrentPastDay20Period(
   return year === nowEth.year && monthName === nowEth.month && isCurrentMonthPastDay20(nowEth);
 }
 
+/**
+ * Returns true if the Ethiopian calendar period (ethiopianYear, ethiopianMonth)
+ * falls strictly BEFORE the Ethiopian month in which the member registered.
+ * Returns false if registrationDate/createdAt is missing or unparseable.
+ */
+export function isPeriodBeforeMemberRegistration(
+  member: Pick<Member, 'registrationDate' | 'createdAt'>,
+  ethiopianYear: number,
+  ethiopianMonth: string
+): boolean {
+  const regRaw = member.registrationDate || member.createdAt;
+  if (!regRaw) return false;
+  const regParts = parseDateToEthiopian(regRaw);
+  if (!regParts) return false;
+  const periodIdx = getEthiopianMonthIndex(ethiopianMonth);
+  if (periodIdx < 0) return false;
+  const periodMonthNum = periodIdx + 1; // 1..12 (Fulbaana..Hagayya)
+  if (ethiopianYear < regParts.year) return true;
+  if (ethiopianYear > regParts.year) return false;
+  return periodMonthNum < regParts.month;
+}
+
 export interface EthiopianPeriodRef {
   year: number;
   month: string;
@@ -2769,6 +2791,10 @@ export function computeMemberPastMonthsUnpaidSummary(params: {
   const missedPastMonthNames: string[] = [];
 
   for (const month of ETHIOPIAN_MONTHS) {
+    const paidETB = Math.max(0, Number(monthAmounts[month]) || 0);
+    if (paidETB <= 0 && isPeriodBeforeMemberRegistration(member, ethiopianYear, month)) {
+      continue;
+    }
     if (!isElapsedOrCurrentPastDay20Period(ethiopianYear, month, nowEth)) {
       continue;
     }
@@ -2778,7 +2804,6 @@ export function computeMemberPastMonthsUnpaidSummary(params: {
       continue;
     }
 
-    const paidETB = Math.max(0, Number(monthAmounts[month]) || 0);
     if (toSantim(paidETB) < toSantim(monthlyExpectedETB)) {
       missedPastMonthsCount += 1;
       missedPastSantim += toSantim(subtractETB(monthlyExpectedETB, paidETB));
@@ -2936,17 +2961,23 @@ export function computeMembersMonthlyPledgedMatrix(params: {
     let trackedMonthsCount = 0;
 
     const cells: MemberMonthlyTrackCell[] = ETHIOPIAN_MONTHS.map((month, idx) => {
-      const expectedETB = resolveExpectedAmountForPeriod({
-        member,
-        pledge,
-        pledgeHistory,
-        ethiopianYear,
-        ethiopianMonth: month,
-      });
       const bucket = memberContribs?.get(month) || { paidSantim: 0, pendingSantim: 0 };
-      const expectedSantim = toSantim(expectedETB);
       const paidSantim = bucket.paidSantim;
       const pendingSantim = bucket.pendingSantim;
+      const isBeforeRegUnpaid =
+        paidSantim === 0 &&
+        pendingSantim === 0 &&
+        isPeriodBeforeMemberRegistration(member, ethiopianYear, month);
+      const expectedETB = isBeforeRegUnpaid
+        ? 0
+        : resolveExpectedAmountForPeriod({
+            member,
+            pledge,
+            pledgeHistory,
+            ethiopianYear,
+            ethiopianMonth: month,
+          });
+      const expectedSantim = toSantim(expectedETB);
       const paidETB = fromSantim(paidSantim);
       const pendingETB = fromSantim(pendingSantim);
       const remainingSantim = Math.max(0, expectedSantim - paidSantim);

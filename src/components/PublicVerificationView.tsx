@@ -134,7 +134,7 @@ const StatusChip: React.FC<{ status: MonthCardVisualStatus; lang: Language }> = 
     return (
       <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 dark:text-rose-400">
         <XCircle className="w-3.5 h-3.5 shrink-0" />
-        <span>{lang === 'om' ? 'HIN KAFFALAMNE' : 'UNPAID'}</span>
+        <span>{lang === 'om' ? 'HIN KAFFALE' : 'UNPAID'}</span>
       </span>
     );
   }
@@ -167,9 +167,9 @@ function payloadToReportRow(payload: MemberVerificationPayload): MemberSummaryRe
       phoneNumber: '',
       monthlyPledgeETB: payload.monthlyPledgeETB,
       status: 'monthly',
-      registrationDate: payload.issuedDateIso,
+      registrationDate: undefined,
       createdBy: 'public-portal',
-      createdAt: payload.issuedDateIso,
+      createdAt: undefined,
       updatedAt: payload.issuedDateIso,
     },
     memberName: payload.memberName,

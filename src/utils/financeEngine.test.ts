@@ -18,6 +18,7 @@ import {
   computeMemberHealthSummary,
   computeMemberPastMonthsUnpaidSummary,
   computeMemberPeriodObligation,
+  computeMembersMonthlyPledgedMatrix,
   computeMonthlyCollectionSummary,
   computeObligationBreakdown,
   computePaymentDateHeatmap,
@@ -37,6 +38,7 @@ import {
   isCurrentMonthPastDay20,
   isElapsedOrCurrentPastDay20Period,
   isMemberEffectivelyActive,
+  isPeriodBeforeMemberRegistration,
   isPeriodInRange,
   resolveExpectedAmountForPeriod,
   subtractETB,
@@ -2396,6 +2398,19 @@ test('ID Report Link (?verify=) and New Member Registration Link (?register=) ge
     gender: 'male',
   });
   assert.ok(prefixedIdMessage.includes('Markaz Al-Furqaan Obbo Aliyyii Abraahim (ALF-M-122)'));
+  const unspecifiedGenderMessage = buildIdReportShareMessage({
+    lang: 'om',
+    memberName: 'Aliyyii Abraahim',
+    memberId: 'ALF-M-122',
+    centerName: "Giddu-gala Hifzii Qur'aanaa Al-Furqaan",
+    ethiopianYear: 2019,
+    url: idReportUrl,
+    gender: 'unspecified',
+  });
+  assert.equal(
+    unspecifiedGenderMessage,
+    `Assalaamu Alaykum Wa Rahmatullaahi Wa Barakaatuh Kabajamoo Deeggaraa Markaz Al-Furqaan Obbo/Aadde Aliyyii Abraahim (ALF-M-122), Haala Hirmaannaa Deeggarsa Markazaaf Ji'aan(2019 E.C.) Taasisaa Jirtanii Beekuuf/Hordofuuf Liinkii Gadi Kana Fayyadamuun(Tuquudhaan) Ilaalaa.\n\n${idReportUrl}\n\nJazaakumullaahu Khayran.`
+  );
   const idShare = buildLinkShareUrls(memberA.phoneNumber, idMessage);
   assert.match(idShare.whatsappUrl, /^https:\/\/wa\.me\/251911223344\?text=/);
   assert.match(idShare.smsUrl, /^sms:251911223344\?body=|^sms:\+?251911223344\?body=/);
@@ -2711,6 +2726,77 @@ test('buildMonthlyCollectionSummaryPDF and buildFinancialSummaryPDF generate val
   assert.ok(summaryPdf.blob.size > 1000);
   const summaryHeader = await summaryPdf.blob.slice(0, 5).text();
   assert.equal(summaryHeader, '%PDF-');
+});
+
+test('isPeriodBeforeMemberRegistration excludes pre-registration unpaid months from unpaid summaries and monthly pledge matrix while preserving retroactive payments', () => {
+  // Member registered on Sadaasa 15, 2019 E.C. (month 3)
+  const midYearMember: Member = {
+    ...memberA,
+    id: 'mid-1',
+    memberId: 'ALF-M-901',
+    fullName: 'Mid Year Registrant',
+    monthlyPledgeETB: 500,
+    registrationDate: '15/03/2019',
+    status: 'monthly',
+  };
+
+  assert.equal(isPeriodBeforeMemberRegistration(midYearMember, 2019, 'Fulbaana'), true);
+  assert.equal(isPeriodBeforeMemberRegistration(midYearMember, 2019, 'Onkololeessa'), true);
+  assert.equal(isPeriodBeforeMemberRegistration(midYearMember, 2019, 'Sadaasa'), false);
+  assert.equal(isPeriodBeforeMemberRegistration(midYearMember, 2019, 'Muddee'), false);
+  assert.equal(isPeriodBeforeMemberRegistration(midYearMember, 2018, 'Hagayya'), true);
+  assert.equal(isPeriodBeforeMemberRegistration(midYearMember, 2020, 'Fulbaana'), false);
+
+  // Member with no registrationDate / createdAt keeps legacy behavior
+  const noRegMember: Member = { ...memberA, registrationDate: undefined, createdAt: undefined };
+  assert.equal(isPeriodBeforeMemberRegistration(noRegMember, 2019, 'Fulbaana'), false);
+
+  // Reference date: Amajjii 10, 2019 E.C. (month 5) -> elapsed months overall are Fulbaana..Muddee (1..4)
+  // For mid-year registrant (Sadaasa = 3), only Sadaasa & Muddee are eligible elapsed months!
+  const nowEth = { month: 'Amajjii', year: 2019, day: 10, monthNumber: 5 };
+  const unpaidSummary = computeMemberPastMonthsUnpaidSummary({
+    member: midYearMember,
+    monthAmounts: { Muddee: 500 },
+    ethiopianYear: 2019,
+    nowEth,
+  });
+  assert.equal(unpaidSummary.pastElapsedMonthsCount, 2);
+  assert.equal(unpaidSummary.missedPastMonthsCount, 1);
+  assert.equal(unpaidSummary.missedPastPledgeTotalETB, 500);
+  assert.deepEqual(unpaidSummary.missedPastMonthNames, ['Sadaasa']);
+
+  // Matrix excludes pre-reg unpaid months (status='none', expectedETB=0) and counts retroactive payment
+  const matrix = computeMembersMonthlyPledgedMatrix({
+    members: [midYearMember],
+    pledges: [],
+    pledgeHistory: [],
+    contributions: [
+      {
+        id: 'retro-1',
+        memberId: 'ALF-M-901',
+        memberName: midYearMember.fullName,
+        receiptNumber: 'ALF-REC-2019-9001',
+        amountETB: 500,
+        ethiopianMonth: 'Fulbaana',
+        ethiopianYear: 2019,
+        paymentMethod: 'cash',
+        recordedBy: 'u1',
+        status: 'verified',
+      },
+    ],
+    ethiopianYear: 2019,
+    nowEth,
+  });
+  const row = matrix.rows[0];
+  assert.equal(row.cells[0].status, 'paid'); // Retroactive payment kept
+  assert.equal(row.cells[1].status, 'none'); // Onkololeessa blank (pre-reg unpaid)
+  assert.equal(row.cells[1].expectedETB, 0);
+  assert.equal(row.cells[2].status, 'unpaid_due'); // Sadaasa eligible & unpaid
+  assert.equal(row.cells[3].status, 'unpaid_due'); // Muddee eligible & unpaid
+  assert.equal(row.unpaidDueMonthsCount, 2);
+  assert.equal(row.trackedMonthsCount, 11); // Fulbaana (paid) + Sadaasa..Hagayya (10)
+  assert.equal(matrix.columnTotals[1].dueCount, 0); // Onkololeessa not counted as due
+  assert.equal(matrix.columnTotals[2].dueCount, 1); // Sadaasa counted as due
 });
 
 

@@ -1258,7 +1258,7 @@ export const MonthlyPledgesView: React.FC<MonthlyPledgesViewProps> = ({
                                 ? '!'
                                 : cell.status === 'upcoming'
                                 ? '·'
-                                : '—'}
+                                : ''}
                             </span>
                           ) : cell.status === 'paid' ? (
                             <Check className="w-3.5 h-3.5" />
@@ -1270,9 +1270,7 @@ export const MonthlyPledgesView: React.FC<MonthlyPledgesViewProps> = ({
                             <AlertCircle className="w-3.5 h-3.5" />
                           ) : cell.status === 'upcoming' ? (
                             <Minus className="w-3 h-3" />
-                          ) : (
-                            <span className="text-[10px]">—</span>
-                          );
+                          ) : null;
 
                         return (
                           <td key={cell.month} className="py-2 px-1 text-center">

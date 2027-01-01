@@ -8,7 +8,10 @@ import {
   getCurrentEthiopianDate,
 } from '../types';
 import { Language } from '../i18n';
-import { isElapsedOrCurrentPastDay20Period } from './financeEngine';
+import {
+  isElapsedOrCurrentPastDay20Period,
+  isPeriodBeforeMemberRegistration,
+} from './financeEngine';
 import { MemberSummaryReportRow } from './pdfGenerator';
 import { injectPngPhysicalDimensions } from './notificationImageUtils';
 import {
@@ -44,6 +47,7 @@ export interface MemberIdMonthCell {
   subTag: string;
   isCurrentMonth: boolean;
   isFutureMonth: boolean;
+  isBeforeRegistration?: boolean;
   oromoStatusText: string;
 }
 
@@ -100,6 +104,9 @@ export function evaluateMemberYearMonthCards(params: {
       nowEth
     );
 
+    const isBeforeRegistration =
+      amountETB === 0 && isPeriodBeforeMemberRegistration(row.member, ethiopianYear, month);
+
     let status: MonthCardVisualStatus;
     if (amountETB > 0) {
       if (monthlyPledge > 0 && amountETB < monthlyPledge) {
@@ -108,6 +115,8 @@ export function evaluateMemberYearMonthCards(params: {
         status = 'paid';
       }
       paidMonthsCount += 1;
+    } else if (isBeforeRegistration) {
+      status = 'upcoming';
     } else if (monthlyPledge > 0 && isElapsedOrPastDay20) {
       status = 'unpaid_due';
     } else {
@@ -115,19 +124,23 @@ export function evaluateMemberYearMonthCards(params: {
     }
 
     let subTag = '';
-    if (isCurrentMonth) {
-      subTag = '(Current Month)';
-    } else if (status === 'paid' && isFutureMonth) {
-      subTag = '(Paid in Advance)';
+    if (!isBeforeRegistration) {
+      if (isCurrentMonth) {
+        subTag = '(Current Month)';
+      } else if (status === 'paid' && isFutureMonth) {
+        subTag = '(Paid in Advance)';
+      }
     }
 
     let oromoStatusText = 'YEROON HIN GEENYE';
-    if (status === 'paid') {
+    if (isBeforeRegistration) {
+      oromoStatusText = '';
+    } else if (status === 'paid') {
       oromoStatusText = isFutureMonth ? 'KAFFALAME — Of-Dura' : 'KAFFALAME';
     } else if (status === 'partial') {
       oromoStatusText = 'GAR-TOKKOO';
     } else if (status === 'unpaid_due') {
-      oromoStatusText = 'HIN KAFFALAMNE';
+      oromoStatusText = 'HIN KAFFALE';
     }
 
     return {
@@ -138,11 +151,16 @@ export function evaluateMemberYearMonthCards(params: {
       subTag,
       isCurrentMonth,
       isFutureMonth,
+      isBeforeRegistration,
       oromoStatusText,
     };
   });
 
-  const progressPct = Math.round((paidMonthsCount / 12) * 1000) / 10;
+  const eligibleMonthsCount = monthCells.filter((c) => !c.isBeforeRegistration).length;
+  const progressPct =
+    eligibleMonthsCount > 0
+      ? Math.round((paidMonthsCount / eligibleMonthsCount) * 1000) / 10
+      : 0;
 
   return {
     row,
@@ -1160,26 +1178,28 @@ export async function renderMemberIdCardReportCanvas(params: {
       ctx.font = '700 11.6px Manrope, sans-serif';
       ctx.fillText(cell.month, gx + 7, ry + dataRowH / 2 + 4, nameColW - 11);
 
-      const iconCx = gx + nameColW + 13;
-      const iconCy = ry + dataRowH / 2;
-      drawStatusCircleIcon(ctx, iconCx, iconCy, 7.2, cell.status);
+      if (!cell.isBeforeRegistration) {
+        const iconCx = gx + nameColW + 13;
+        const iconCy = ry + dataRowH / 2;
+        drawStatusCircleIcon(ctx, iconCx, iconCy, 7.2, cell.status);
 
-      ctx.fillStyle =
-        cell.status === 'paid'
-          ? '#166534'
-          : cell.status === 'partial'
-            ? '#92400E'
-            : cell.status === 'unpaid_due'
-              ? '#991B1B'
-              : '#1E3A8A';
-      ctx.font = '800 10.2px Inter, sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText(
-        cell.oromoStatusText,
-        gx + nameColW + 25,
-        ry + dataRowH / 2 + 3.6,
-        statusColW - 29
-      );
+        ctx.fillStyle =
+          cell.status === 'paid'
+            ? '#166534'
+            : cell.status === 'partial'
+              ? '#92400E'
+              : cell.status === 'unpaid_due'
+                ? '#991B1B'
+                : '#1E3A8A';
+        ctx.font = '800 10.2px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(
+          cell.oromoStatusText,
+          gx + nameColW + 25,
+          ry + dataRowH / 2 + 3.6,
+          statusColW - 29
+        );
+      }
     }
 
     if (g < 3) {
@@ -1248,7 +1268,7 @@ export async function renderMemberIdCardReportCanvas(params: {
     },
     {
       status: 'unpaid_due',
-      title: 'HIN KAFFALAMNE',
+      title: 'HIN KAFFALE',
       desc: ['Yeroon kaffaltii darbe, garuu', 'kaffaltiin hin raawwatamne.'],
       xStart: legX + Math.round(legColW) + 26,
     },

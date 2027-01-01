@@ -4,7 +4,10 @@ import {
   Member,
   getCurrentEthiopianDate,
 } from '../types';
-import { isElapsedOrCurrentPastDay20Period } from './financeEngine';
+import {
+  isElapsedOrCurrentPastDay20Period,
+  isPeriodBeforeMemberRegistration,
+} from './financeEngine';
 import { MemberSummaryReportRow } from './pdfGenerator';
 
 export type MonthCardVisualStatus = 'paid' | 'partial' | 'unpaid_due' | 'upcoming';
@@ -215,13 +218,23 @@ export function buildMemberVerificationPayload(params: {
       paidMonthsCount += 1;
       return monthlyPledge > 0 && amountETB < monthlyPledge ? 'partial' : 'paid';
     }
+    if (isPeriodBeforeMemberRegistration(row.member, ethiopianYear, month)) {
+      return 'upcoming';
+    }
     if (monthlyPledge > 0 && isElapsedOrPastDay20) {
       return 'unpaid_due';
     }
     return 'upcoming';
   });
 
-  const progressPct = Math.round((paidMonthsCount / 12) * 1000) / 10;
+  const eligibleMonthsCount = ETHIOPIAN_MONTHS.filter(
+    (month, idx) =>
+      monthAmounts[idx] > 0 || !isPeriodBeforeMemberRegistration(row.member, ethiopianYear, month)
+  ).length;
+  const progressPct =
+    eligibleMonthsCount > 0
+      ? Math.round((paidMonthsCount / eligibleMonthsCount) * 1000) / 10
+      : 0;
   const centerPhone = (center?.phone || DEFAULT_CENTER_PHONE).trim();
 
   const normalizedGender: NonNullable<Member['gender']> =
@@ -341,7 +354,7 @@ export function buildMemberVerificationUrl(params: {
     params.origin ||
     (typeof window !== 'undefined' && window.location?.origin
       ? `${window.location.origin}${window.location.pathname}`
-      : 'https://al-furqaan.org/');
+      : 'https://hordoffii-deeggarsa-ji-aa-markaz-al-furqaan.ai.studio/');
   const separator = baseOrigin.includes('?') ? '&' : '?';
   return `${baseOrigin}${separator}verify=${token}`;
 }

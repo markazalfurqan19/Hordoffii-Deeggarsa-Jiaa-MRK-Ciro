@@ -21,7 +21,7 @@ export interface ShareLinkPreviewSpec {
 }
 
 export const PUBLIC_APP_OG_BASE_URL =
-  'https://ais-pre-3udpm6akbqg5z4ir5tkvhc-631843664803.europe-west3.run.app';
+  'https://hordoffii-deeggarsa-ji-aa-markaz-al-furqaan.ai.studio';
 
 export const FAVICON_VERSION = 'v=3';
 export const FAVICON_IMAGE_PATH = '/pwa-192x192.png';

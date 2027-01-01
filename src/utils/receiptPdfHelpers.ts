@@ -108,7 +108,7 @@ export function buildReceiptQrPayload(
     portalOrigin ||
     (typeof window !== 'undefined' && window.location?.origin
       ? window.location.origin
-      : 'https://ais-pre-3udpm6akbqg5z4ir5tkvhc-631843664803.europe-west3.run.app')
+      : 'https://hordoffii-deeggarsa-ji-aa-markaz-al-furqaan.ai.studio')
   ).replace(/\/+$/, '');
   const ref = contribution.transactionReference ? `|REF:${contribution.transactionReference}` : '';
   return `${base}/?verify=portal&rcpt=${encodeURIComponent(

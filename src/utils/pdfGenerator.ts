@@ -29,6 +29,7 @@ import {
   addETB,
   computeMemberPastMonthsUnpaidSummary,
   isElapsedOrCurrentPastDay20Period,
+  isPeriodBeforeMemberRegistration,
 } from './financeEngine';
 import {
   buildReceiptFileName,
@@ -2369,18 +2370,30 @@ export async function buildMemberGeneralReportPDF(params: {
         splitStartY + 52);
 
     // Right Column: 12-Month Structured Payment History Table
-    const formatPdfMonthStatus = (paid: boolean, pastUnpaid: boolean) =>
-      paid
+    const formatPdfMonthStatus = (
+      paid: boolean,
+      pastUnpaid: boolean,
+      beforeReg: boolean
+    ) =>
+      beforeReg
+        ? ''
+        : paid
         ? lang === 'om'
           ? 'Kafaleera'
           : 'Paid'
         : pastUnpaid
         ? lang === 'om'
-          ? 'Hin Kaffalamin'
+          ? 'Hin Kaffale'
           : 'Unpaid (Past)'
         : lang === 'om'
         ? 'Eegama'
         : 'Pending';
+
+    const eligibleMonthsCount = ETHIOPIAN_MONTHS.filter(
+      (month) =>
+        (singleMember.monthAmounts[month] || 0) > 0 ||
+        !isPeriodBeforeMemberRegistration(singleMember.member, ethiopianYear, month)
+    ).length;
 
     const monthTableBody = ETHIOPIAN_MONTHS.slice(0, 6).map((leftMonth, idx) => {
       const rightMonth = ETHIOPIAN_MONTHS[idx + 6];
@@ -2388,24 +2401,30 @@ export async function buildMemberGeneralReportPDF(params: {
       const rightAmt = singleMember.monthAmounts[rightMonth] || 0;
       const leftPaid = leftAmt > 0;
       const rightPaid = rightAmt > 0;
+      const leftBeforeReg =
+        !leftPaid && isPeriodBeforeMemberRegistration(singleMember.member, ethiopianYear, leftMonth);
+      const rightBeforeReg =
+        !rightPaid && isPeriodBeforeMemberRegistration(singleMember.member, ethiopianYear, rightMonth);
       const leftPastUnpaid =
         !leftPaid &&
+        !leftBeforeReg &&
         singleMember.monthlyPledgeETB > 0 &&
         isElapsedOrCurrentPastDay20Period(ethiopianYear, leftMonth, currentEth);
       const rightPastUnpaid =
         !rightPaid &&
+        !rightBeforeReg &&
         singleMember.monthlyPledgeETB > 0 &&
         isElapsedOrCurrentPastDay20Period(ethiopianYear, rightMonth, currentEth);
 
       return [
         String(idx + 1),
         leftMonth,
-        formatPdfMonthStatus(leftPaid, leftPastUnpaid),
-        leftPaid ? formatETB(leftAmt) : '-',
+        formatPdfMonthStatus(leftPaid, leftPastUnpaid, leftBeforeReg),
+        leftBeforeReg ? '' : leftPaid ? formatETB(leftAmt) : '-',
         String(idx + 7),
         rightMonth,
-        formatPdfMonthStatus(rightPaid, rightPastUnpaid),
-        rightPaid ? formatETB(rightAmt) : '-',
+        formatPdfMonthStatus(rightPaid, rightPastUnpaid, rightBeforeReg),
+        rightBeforeReg ? '' : rightPaid ? formatETB(rightAmt) : '-',
       ];
     });
 
@@ -2449,7 +2468,11 @@ export async function buildMemberGeneralReportPDF(params: {
           if (val === 'Kafaleera' || val === 'Paid') {
             data.cell.styles.textColor = [6, 95, 70];
             data.cell.styles.fontStyle = 'bold';
-          } else if (val.includes('Hin Kaffalamin') || val.includes('Unpaid')) {
+          } else if (
+            val.includes('Hin Kaffale') ||
+            val.includes('Hin Kaffalamin') ||
+            val.includes('Unpaid')
+          ) {
             data.cell.styles.textColor = [190, 18, 60];
             data.cell.styles.fontStyle = 'bold';
           } else {
@@ -2473,7 +2496,7 @@ export async function buildMemberGeneralReportPDF(params: {
       foot: [
         [
           '',
-          sanitizePdfText(`${singleMember.monthsParticipated} / 12 ${mr.monthsUnit}`),
+          sanitizePdfText(`${singleMember.monthsParticipated} / ${eligibleMonthsCount} ${mr.monthsUnit}`),
           sanitizePdfText(
             `${mr.columns.missedPastMonthsShort}: ${singleMember.missedPastMonthsCount}/${singleMember.pastElapsedMonthsCount}`
           ),
@@ -3135,9 +3158,9 @@ export async function buildPledgeMatrixPDF(params: {
           { kind: 'check', text: "Mirkanaa'e" },
           { text: '[1/2] Gartokkee' },
           { text: '[...] Mirkaneessa Eega' },
-          { kind: 'x', text: 'Hin Kaffalamin (Darbe)' },
+          { kind: 'x', text: 'Hin Kaffale (Darbe)' },
           { text: '[.] Fuuldura' },
-          { text: '[-] Hin Jiru' },
+          { text: '[ ] Hin Jiru' },
         ]
       : [
           { text: 'Legend:' },
@@ -3189,7 +3212,7 @@ export async function buildPledgeMatrixPDF(params: {
       if (pendingETB > 0) return `(${Math.round(pendingETB).toLocaleString()})`;
       if (status === 'unpaid_due') return '';
       if (status === 'upcoming') return '.';
-      return '-';
+      return '';
     }
     switch (status) {
       case 'paid':
@@ -3203,7 +3226,7 @@ export async function buildPledgeMatrixPDF(params: {
       case 'upcoming':
         return '.';
       default:
-        return '-';
+        return '';
     }
   };
 
